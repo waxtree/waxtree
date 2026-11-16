@@ -27,8 +27,16 @@ export const AdminPage = () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { window.location.href = '/login?next=/admin'; return; }
       const [statsResponse, usersResponse] = await Promise.all([authedFetch('/api/admin-stats'), authedFetch('/api/admin-users')]);
-      if ([401, 403].includes(statsResponse.status) || [401, 403].includes(usersResponse.status)) { setStatus('unauthorized'); return; }
-      if (!statsResponse.ok || !usersResponse.ok) { setStatus('failed'); return; }
+      // Say exactly which call failed and what the server answered — "Failed
+      // to load" alone gave no way to tell a wrong env key from a real bug.
+      const describe = async (name, response) => {
+        if (response.ok) return null;
+        const body = await response.clone().json().catch(() => ({}));
+        return `${name}: HTTP ${response.status} — ${[body.error, body.detail].filter(Boolean).join(' · ').slice(0, 400) || 'no details'}`;
+      };
+      const problems = (await Promise.all([describe('admin-stats', statsResponse), describe('admin-users', usersResponse)])).filter(Boolean);
+      if ([401, 403].includes(statsResponse.status) || [401, 403].includes(usersResponse.status)) { setStatus(`unauthorized:${problems.join('\n')}`); return; }
+      if (problems.length) { setStatus(`failed:${problems.join('\n')}`); return; }
       setStats(await statsResponse.json());
       setUsers((await usersResponse.json()).users);
       setStatus('ready');
@@ -105,8 +113,9 @@ export const AdminPage = () => {
         {status !== 'ready' ? (
           <div className="mt-8 rounded-lg border border-border bg-card p-6 text-muted-foreground">
             {status === 'loading' && 'Loading…'}
-            {status === 'unauthorized' && 'Not authorized.'}
-            {status === 'failed' && 'Failed to load — try reloading.'}
+            {status.startsWith('unauthorized') && <p>Not authorized.</p>}
+            {status.startsWith('failed') && <p>Failed to load — try reloading.</p>}
+            {/^(unauthorized|failed):/.test(status) && <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-destructive">{status.slice(status.indexOf(':') + 1)}</pre>}
             {status.startsWith('error:') && `Error: ${status.slice(6)}`}
           </div>
         ) : (
