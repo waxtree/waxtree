@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { legacyRouteMap } from './lib/routes';
-import { AdminPage } from './pages/AdminPage';
 import { AppPage } from './pages/AppPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LandingPage } from './pages/LandingPage';
@@ -18,7 +17,6 @@ const App = () => {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/app" element={<AppPage />} />
-      <Route path="/admin" element={<AdminPage />} />
       {Object.entries(legacyRouteMap).map(([from, to]) => (
         <Route key={from} path={from} element={<Navigate to={to} replace />} />
       ))}

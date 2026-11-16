@@ -512,9 +512,9 @@ const SettingsModal = ({ state, session, actions }) => {
           className="rounded-full border border-destructive px-3.5 py-1.5 text-xs text-destructive"
           onClick={async () => {
             if (prompt('Type DELETE to confirm:') !== 'DELETE') return;
-            const { data: { session: activeSession } } = await actions.supabase.auth.getSession();
-            const response = await fetch('/api/delete-account', { method: 'POST', headers: { Authorization: `Bearer ${activeSession.access_token}` } });
-            if (!response.ok) return alert('Failed to delete account');
+            // Deletes only the caller's own account (supabase/delete_my_account.sql).
+            const { error } = await actions.supabase.rpc('delete_my_account');
+            if (error) return alert('Failed to delete account');
             await actions.supabase.auth.signOut();
             window.location.href = '/login';
           }}

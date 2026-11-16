@@ -21,6 +21,13 @@ function allowlist() {
 // sends the error response itself and returns null, so every handler can
 // just do `const admin = await requireAdmin(req,res); if (!admin) return;`.
 export async function requireAdmin(req, res) {
+  // The admin functions only exist on the separate admin Vercel project
+  // (WAXTREE_TARGET=admin). The public project deploys the same files from the
+  // same repo, so they answer "not found" there whatever its env holds.
+  if (process.env.WAXTREE_TARGET !== 'admin') {
+    res.status(404).json({ error: 'not found' })
+    return null
+  }
   if (!SERVICE_KEY) {
     res.status(503).json({ error: 'admin backend not configured (missing SUPABASE_SERVICE_ROLE_KEY)' })
     return null
