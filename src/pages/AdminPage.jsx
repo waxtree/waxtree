@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ThemeFrame, useTheme } from '@/components/AppChrome';
+import { AccessRequestsSection } from '@/components/admin/AccessRequestsSection';
 import { MessagesSection } from '@/components/admin/MessagesSection';
 import { ReplaysSection } from '@/components/admin/ReplaysSection';
 import { StatsSection } from '@/components/admin/StatsSection';
@@ -81,6 +82,11 @@ export const AdminPage = () => {
     }
   };
 
+  // One fetch, two panels: "Request access" rows (kind 'access') get their
+  // own panel under the "Contact us" inbox.
+  const contactMessages = { ...messages, items: messages.items?.filter(message => message.kind !== 'access') };
+  const accessRequests = { ...messages, items: messages.items?.filter(message => message.kind === 'access') };
+
   const toggleEvents = async userId => {
     const open = !expanded[userId];
     setExpanded(current => ({ ...current, [userId]: open }));
@@ -111,7 +117,8 @@ export const AdminPage = () => {
           </div>
         ) : (
           <>
-            <MessagesSection state={messages} busyMessage={busyMessage} onToggleRead={toggleRead} />
+            <MessagesSection state={contactMessages} busyMessage={busyMessage} onToggleRead={toggleRead} />
+            <AccessRequestsSection state={accessRequests} busyMessage={busyMessage} onToggleRead={toggleRead} />
             <StatsSection stats={stats} />
             <UsersTable users={users} expanded={expanded} events={events} busyUser={busyUser} onExpand={toggleEvents} onToggle={toggleUser} />
             <ReplaysSection state={replays} />
