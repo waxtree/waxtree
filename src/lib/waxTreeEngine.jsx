@@ -2300,6 +2300,18 @@ function saveCosineIdMap(m){
   try{localStorage.setItem('wt-cosine-ids-v2',JSON.stringify(m));}catch(e){console.warn('WaxTree: could not persist Cosine track ids:',e);}
 }
 let cosineIdMap=loadCosineIdMap();
+// 2026-12-13: every 'no Cosine match' (false) cached before the tiered
+// resolveCosineTrackId came from a much weaker lookup (a Deezer preview only
+// ever tried the release URL) — drop them once so those tracks get a real
+// second attempt instead of staying empty forever.
+(function purgeWeakCosineNoMatches(){
+  const PURGE_KEY='wt-cosine-false-purge-v1';
+  if(localStorage.getItem(PURGE_KEY))return;
+  let purged=0;
+  Object.keys(cosineIdMap).forEach(k=>{if(cosineIdMap[k]===false){delete cosineIdMap[k];purged++;}});
+  if(purged)saveCosineIdMap(cosineIdMap);
+  try{localStorage.setItem(PURGE_KEY,'1');}catch{}
+})();
 // Same remediation for the resolved-cards cache — a failed resolution pass
 // used to get persisted as a permanent empty array under ct2:cosinecards:*
 // (30-day TTL, so it wouldn't even self-heal soon). Sweeps every ct2: key
@@ -2362,55 +2374,76 @@ function relatedMarkFailed(key){
   relatedRetryCounts[key]=(relatedRetryCounts[key]||0)+1;
   if(relatedRetryCounts[key]<RELATED_MAX_RETRIES)setTimeout(renderRelatedTracks,RELATED_RETRY_COOLDOWN_MS+200);
 }
+// Finds the Cosine id to seed Related Tracks from, in tiers (asked for
+// 2026-12-13: related tracks must show for ~80% of played tracks, Deezer
+// previews included). Measured that day on the last 60 real plays: the old
+// path (only the PLAYING YouTube video, else the Discogs release URL) found
+// the right track ~10% of the time — a Deezer preview has no playing
+// video, so it only ever tried the release URL, even when the track's
+// YouTube video was already known from Discogs or an earlier match.
+//   1. EXACT track: every YouTube video already known for it (playing
+//      video, Discogs embed, saved/shared YouTube matches incl. altIds),
+//      then Cosine's text search with a strict artist AND title match,
+//      then the release/Bandcamp URLs when Cosine returns this very title.
+//   2. SAME RELEASE: a release URL lookup that returned another track of
+//      the same record.
+//   3. SAME ARTIST: a text-search result whose artist name matches
+//      exactly — Cosine often knows the artist but not this one track
+//      (most of the misses that day were exactly that).
+// Never a fuzzy guess at a different artist: a loose text-search match
+// (the old cosineIdViaSearch, removed 2026-08-01) matched wrong songs live.
+function cosineTitleKey(title){return normalizeStr((title||'').replace(/\(.*?\)|\[.*?\]/g,' '));}
+function cosineArtistKey(artist){return normalizeStr(stripDiscogsSuffix(artist||''));}
 async function resolveCosineTrackId(np){
   // Fast path: this track is itself a previously-fetched Cosine pick (see
-  // buildRelatedCard's extra above) — its Cosine id is already known, no
-  // network round trip needed to find it again.
+  // registerRelatedTrack) — its Cosine id is already known.
   const known=discoveredTracks[np.trackId]?.cosineId;
   if(known){cosineIdMap[np.trackId]=known;saveCosineIdMap(cosineIdMap);return known;}
-  const discogsUrl=findTrackAndNode(np.trackId)?.track?.discogsUrl||discoveredTracks[np.trackId]?.discogsUrl||null;
-  const bcUrl=discoveredTracks[np.trackId]?.bcUrl||null; // Bandcamp-only tracks (see fetchBcOnlyReleaseDetails)
-  const youtubeUrl=np.videoId?'https://www.youtube.com/watch?v='+np.videoId:null;
-  // Try the YouTube link, the Discogs release link, AND the Bandcamp
-  // release link, not just one — Cosine may have indexed this recording
-  // under a different Discogs pressing/reissue than the exact release
-  // WaxTree's own tree points at, but the YouTube video actually playing
-  // is an exact match either way. Confirmed live: a track's own YouTube
-  // link returned real Cosine results when its Discogs release URL alone
-  // came back empty. The Bandcamp case is its own variant of the same
-  // thing, confirmed live 2026-08-20: WaxTree's own YouTube auto-match for
-  // a self-released Bandcamp track is very often a third-party repost —
-  // not what Cosine has indexed for that same track — but Cosine's own
-  // Bandcamp crawl frequently HAS the release under its own Bandcamp URL
-  // even when the specific YouTube video comes back 404.
-  const candidates=[youtubeUrl,discogsUrl,bcUrl].filter(Boolean);
-  if(!candidates.length){cosineIdMap[np.trackId]=false;saveCosineIdMap(cosineIdMap);return false;}
-  let anyFailed=false;
-  for(const url of candidates){
-    let json;
-    try{json=await cosineFetch('lookup',{url});}
-    catch(e){
-      // A 404 here is Cosine's own, real "no match for this exact URL" —
-      // NOT a failure worth retrying, just try the next candidate.
-      // Anything else (network blip, 5xx, rate limit) IS worth retrying.
-      if(e.status===404)continue;
-      console.warn('WaxTree: Cosine track lookup failed (will retry):',e?.message||e);anyFailed=true;continue;
-    }
-    const id=json.data?.[0]?.id;
-    if(id){cosineIdMap[np.trackId]=id;saveCosineIdMap(cosineIdMap);return id;}
+  const found=findTrackAndNode(np.trackId)?.track||null;
+  const disc=discoveredTracks[np.trackId]||null;
+  const trackIds=[np.trackId,...(found?.altIds||[])];
+  const videoIds=[...new Set([np.videoId,found?.videoId,disc?.videoId,...trackIds.map(id=>typeof ytMatches[id]==='string'?ytMatches[id]:null)]
+    .filter(v=>v&&!invalidYtIds.has(v)))];
+  const releaseUrls=[...new Set([found?.discogsUrl||disc?.discogsUrl||null,
+    ...trackIds.map(id=>{const m=String(id).match(/^(\d+)-/);return m?'https://www.discogs.com/release/'+m[1]:null;})].filter(Boolean))];
+  const bcUrl=disc?.bcUrl||null; // Bandcamp-only tracks (see fetchBcOnlyReleaseDetails)
+  const titleKey=cosineTitleKey(np.title);
+  const artistKey=cosineArtistKey(np.artistName);
+  const isThisTrack=it=>!!titleKey&&cosineTitleKey(it.track||it.title)===titleKey;
+  let anyFailed=false,sameRelease=null,sameArtist=null;
+  const save=id=>{cosineIdMap[np.trackId]=id;saveCosineIdMap(cosineIdMap);return id;};
+  // A 404 is Cosine's own, real "no match for this exact URL" — just try
+  // the next candidate. Anything else (network blip, 5xx, rate limit) is
+  // worth retrying later, so it must not end up cached as a no-match.
+  const lookup=async url=>{
+    try{return(await cosineFetch('lookup',{url})).data||[];}
+    catch(e){if(e.status!==404){console.warn('WaxTree: Cosine track lookup failed (will retry):',e?.message||e);anyFailed=true;}return[];}
+  };
+  for(const v of videoIds){
+    const hit=(await lookup('https://www.youtube.com/watch?v='+v))[0];
+    if(hit?.id)return save(hit.id);
   }
+  if(titleKey&&artistKey){
+    try{
+      const items=(await cosineFetch('search',{q:stripDiscogsSuffix(np.artistName)+' '+np.title})).data||[];
+      const byArtist=items.filter(it=>cosineArtistKey(it.artist)===artistKey);
+      const exact=byArtist.find(isThisTrack);
+      if(exact?.id)return save(exact.id);
+      sameArtist=byArtist[0]?.id||null;
+    }catch(e){console.warn('WaxTree: Cosine search failed (will retry):',e?.message||e);anyFailed=true;}
+  }
+  for(const url of[...releaseUrls,bcUrl].filter(Boolean)){
+    const items=await lookup(url);
+    const exact=items.find(isThisTrack);
+    if(exact?.id)return save(exact.id);
+    if(!sameRelease&&items[0]?.id)sameRelease=items[0].id;
+  }
+  if(sameRelease)return save(sameRelease);
+  if(sameArtist)return save(sameArtist);
   if(anyFailed)return undefined; // at least one attempt errored — don't cache a negative, retry later
-  // Every direct URL lookup came back a clean 404 — genuinely no match.
-  // Deliberately NOT falling back to a fuzzy text search here: tried that
-  // (cosineIdViaSearch) and confirmed live it can match the wrong track
-  // entirely (real Cosine "related tracks" data, but for an unrelated
-  // song), which is worse than no results — matches this project's own
-  // standing rule that an unverifiable suggestion shouldn't be shown at
-  // all rather than shown as a guess. Cosine's own exact-URL lookup is a
-  // much narrower index than its search, but every result through it is
-  // provably the right track.
-  cosineIdMap[np.trackId]=false;saveCosineIdMap(cosineIdMap);
-  return false;
+  // Every tier came back clean and empty — genuinely nothing in Cosine
+  // for this track, its release or its artist.
+  return save(false);
 }
 async function fetchCosineSimilar(cosineId){
   const ck='cosinesim:'+cosineId;
