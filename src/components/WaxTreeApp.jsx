@@ -8,6 +8,7 @@ import { Tour } from '@/components/tour/Tour';
 import { LabelIcon } from '@/components/waxtree/icons/LabelIcon';
 import { CenterPanel } from '@/components/waxtree/CenterPanel';
 import { ContactModal } from '@/components/waxtree/ContactModal';
+import { DonateModal } from '@/components/waxtree/DonateModal';
 import { Header } from '@/components/waxtree/Header';
 import { Modal } from '@/components/waxtree/Modal';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
@@ -114,6 +115,7 @@ const ModalLayer = ({ state, session, actions }) => {
   if (state.levelsModal) return <LevelsModal state={state} actions={actions} />;
   if (state.settingsModal) return <SettingsModal state={state} session={session} actions={actions} />;
   if (state.contactModal) return <ContactModal actions={actions} />;
+  if (state.donateModal) return <DonateModal actions={actions} />;
   if (state.heroesModal) return <HeroesModal state={state} actions={actions} />;
   if (state.newReleasesModal) return <NewReleasesModal state={state} actions={actions} />;
   if (state.premiumModal) return <PremiumModal key={state.premiumModal} limit={state.premiumModal} actions={actions} />;

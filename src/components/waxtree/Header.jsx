@@ -2,6 +2,7 @@ import { Menu, Moon, Sun, Tag, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Search } from '@/components/waxtree/Search';
+import { DONATE_URL } from '@/lib/donate';
 import { signOut } from '@/lib/signOut';
 
 export const Header = ({ state, session, actions, onMenuClick }) => {
@@ -73,6 +74,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
               <button key={key} type="button" onClick={() => actions.mutateState(value => { value.profileOpen = false; value[key] = true; })} className="block w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted">{label}</button>
             ))}
             <button type="button" onClick={() => actions.mutateState(value => { value.profileOpen = false; value.contactModal = true; })} className="block w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted">Contact us</button>
+            {DONATE_URL && <button type="button" onClick={() => actions.mutateState(value => { value.profileOpen = false; value.donateModal = true; })} className="block w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted">Donate</button>}
             <div className="my-1 h-px bg-border" />
             <button
               type="button"

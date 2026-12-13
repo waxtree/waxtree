@@ -1760,7 +1760,7 @@ const st={
   // playlistDropId/exploreDropKey above.
   trackHelpDropId:null,
   profileOpen:false,
-  likesModal:false,historyModal:false,settingsModal:false,contactModal:false,profileModal:false,levelsModal:false,followsModal:false,discogsSyncing:false,
+  likesModal:false,historyModal:false,settingsModal:false,contactModal:false,donateModal:false,profileModal:false,levelsModal:false,followsModal:false,discogsSyncing:false,
   likesGenreOpen:new Set(), // which genre sections are expanded in My Likes — transient, not persisted
   follows:saved?.follows||[],
   // type+':'+discogs_id -> array of release ids already seen for that
