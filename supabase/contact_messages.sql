@@ -5,6 +5,9 @@
 -- the app. Only the admin API (service role, which bypasses RLS) lists them
 -- and marks them read. The sender's email/username are looked up by user_id
 -- on the admin side, so they can't be faked from the client.
+--
+-- kind 'access' ("Request access" requests) and its one-per-user-per-limit
+-- index come from access_requests.sql — run that one too.
 create table if not exists public.contact_messages (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,

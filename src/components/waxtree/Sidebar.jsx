@@ -73,7 +73,7 @@ export const Sidebar = ({ state, actions, open, mobileOpen, onCloseMobile }) => 
               </div>
             ))}
             {!state.isPremium && state.branches.length >= actions.freeWoodLimit
-              ? <button type="button" title="Feature soon unlocked" onClick={() => actions.mutateState(value => { value.premiumModal = true; })} className="px-2 py-1 text-[10px] font-bold text-muted-foreground/70">Branch {actions.freeWoodLimit + 1} 🔒</button>
+              ? <button type="button" title="Feature soon unlocked" onClick={() => actions.mutateState(value => { value.premiumModal = 'branches'; })} className="px-2 py-1 text-[10px] font-bold text-muted-foreground/70">Branch {actions.freeWoodLimit + 1} 🔒</button>
               : <button type="button" onClick={actions.addBranch} className="px-2 py-1 text-base text-muted-foreground/70 hover:text-primary">+</button>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5 border-b border-border p-2">
@@ -104,7 +104,7 @@ export const Sidebar = ({ state, actions, open, mobileOpen, onCloseMobile }) => 
               <Button
                 variant="secondary"
                 className="mx-2 mt-2 h-auto w-[calc(100%-16px)] gap-2 py-2 text-[11px] font-normal text-muted-foreground"
-                onClick={() => actions.mutateState(value => { value.premiumModal = true; })}
+                onClick={() => actions.mutateState(value => { value.premiumModal = 'nodes'; })}
               >
                 🔒 {branchNodes.length - actions.freeNodeLimit} more <span className="rounded bg-primary/15 px-1.5 text-[9px] font-bold text-primary">SOON</span>
               </Button>

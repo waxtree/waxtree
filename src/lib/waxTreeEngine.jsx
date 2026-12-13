@@ -3808,6 +3808,39 @@ async function sendContactMessage(kind,message){
     return{ok:false,error:'It didn’t go through — please try again in a moment.'};
   }
 }
+// "Request access" in the Feature-coming-soon popup: a free account that hit
+// a limit ('branches' or 'nodes') asks the team for more. Rides on
+// contact_messages (kind 'access', page 'limit:<limit>') so it lands in the
+// same /admin inbox. A partial unique index there allows one request per
+// user per limit (supabase/access_requests.sql): a duplicate insert (23505)
+// is just "already asked", and the local flag below skips even that round
+// trip and keeps the popup saying so after a reload.
+const ACCESS_LIMITS={branches:`Hit the free limit of ${FREE_WOOD_LIMIT} branches — asking for access to more.`,nodes:`Hit the free limit of ${FREE_NODE_LIMIT} nodes per branch — asking for access to more.`};
+function accessRequestKey(){return wtSession?'wt-access-requests:'+wtSession.user.id:null;}
+function readAccessRequests(){
+  const key=accessRequestKey();
+  if(!key)return{};
+  try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{return{};}
+}
+function accessRequestedAt(limit){return readAccessRequests()[limit]||null;}
+async function sendAccessRequest(limit){
+  if(!wtSession)return{ok:false,error:'Please sign in again to send a request.'};
+  if(!ACCESS_LIMITS[limit])return{ok:false,error:'Something went wrong — please try again.'};
+  if(accessRequestedAt(limit))return{ok:true,already:true};
+  // Key taken now: a sign-out during the insert must not write under 'null'.
+  const key=accessRequestKey(),saved=readAccessRequests();
+  const remember=()=>{try{localStorage.setItem(key,JSON.stringify({...saved,[limit]:new Date().toISOString()}));}catch{}};
+  try{
+    const{error}=await sb.from('contact_messages').insert({user_id:wtSession.user.id,kind:'access',message:ACCESS_LIMITS[limit],page:'limit:'+limit});
+    if(error&&error.code==='23505'){remember();return{ok:true,already:true};}
+    if(error)throw error;
+    remember();
+    return{ok:true};
+  }catch(e){
+    console.warn('WaxTree: access request not sent:',e?.message||e);
+    return{ok:false,error:'It didn’t go through — please try again in a moment.'};
+  }
+}
 // The walkthrough: done (or skipped) once per account; Settings can replay it
 // (its first step brings the person back to Home).
 function finishTour(){
@@ -4098,7 +4131,7 @@ async function searchDashboardReleases(params){
 // (foreground, immediately selected, loading state while it fetches).
 function addGenreYearNode(styles,years){
   const bid=st.activeBranchId;
-  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal=true;rr();return;}
+  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal='nodes';rr();return;}
   const name=[styles.length?styles.join(', '):'Electronic',years.length?years.slice().sort((a,b)=>a-b).join('/'):null].filter(Boolean).join(', ');
   const id='n'+Date.now();
   // params kept on the node itself (not just inside .data) so a failed
@@ -4128,7 +4161,7 @@ function addBandcampNode(bcUrl,name,isLabel,thumb,parentId,branchId){
   const norm=(bcUrl||'').replace(/\/$/,'');
   const existing=st.nodes.find(n=>(n.params?.bcUrl||'')===norm&&n.branchId===bid);
   if(existing){st.nodes=[existing,...st.nodes.filter(n=>n.id!==existing.id)];selectNode(existing.id);return;}
-  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal=true;rr();return;}
+  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal='nodes';rr();return;}
   const parent=parentId?getNode(parentId):null;
   logEvent('explore',{type:isLabel?'bcLabel':'bcArtist',discogs_id:null,name,
     parent_type:parent?.type||null,parent_discogs_id:parent?.discogsId||null,parent_name:parent?.name||null});
@@ -6192,7 +6225,7 @@ function addNode(type,discogsId,name,parentId,branchId,opts={}){
     selectNode(existing.id);
     return;
   }
-  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal=true;rr();return;}
+  if(!st.isPremium&&st.nodes.filter(n=>n.branchId===bid).length>=FREE_NODE_LIMIT){st.premiumModal='nodes';rr();return;}
   // The exploration edge — where the digger jumped from is as much the
   // signal as where they landed. No parent = entered via search.
   const parent=parentId?getNode(parentId):null;
@@ -6391,7 +6424,7 @@ function toggleLike(id){
   rr();
 }
 function removeChip(name){st.chips=st.chips.filter(c=>chipName(c)!==name);rr();}
-function addBranch(){if(!st.isPremium&&st.branches.length>=FREE_WOOD_LIMIT){st.premiumModal=true;rr();return;}const id='b'+Date.now();st.branches=[...st.branches,{id,name:'Branch '+(st.branches.length+1)}];st.activeBranchId=id;rr();}
+function addBranch(){if(!st.isPremium&&st.branches.length>=FREE_WOOD_LIMIT){st.premiumModal='branches';rr();return;}const id='b'+Date.now();st.branches=[...st.branches,{id,name:'Branch '+(st.branches.length+1)}];st.activeBranchId=id;rr();}
 function removeBranch(id){
   if(st.branches.length<=1)return;
   st.branches=st.branches.filter(b=>b.id!==id);st.nodes=st.nodes.filter(n=>n.branchId!==id);
@@ -7201,7 +7234,7 @@ export const waxTreeActions={
   badgeListened,baseTitleKey,extractRemixCandidate,getCloneRelease,getDeejayRelease,getDeezerRelease,getDeezerPreviewUrl,getHardwaxAudioBlobUrl,getHardwaxAudioPreview,getHardwaxComment,getResolvedRemixArtist,getYoyakuRelease,matchCloneTrack,matchDeejayTrack,matchDeezerTrack,matchYoyakuTrack,normalizeStr,playDeezerPreview,
   freeNodeLimit:FREE_NODE_LIMIT,freeWoodLimit:FREE_WOOD_LIMIT,
   exploreStyles:EXPLORE_STYLES,exploreGenreYearMaxCombos:GENRE_YEAR_MAX_COMBOS,
-  updateOnboarding,completeOnboarding,restartOnboarding,finishTour,restartTour,sendContactMessage,searchFavoriteCandidates,getRelatedFavorites,resolveFavoriteByName,getGenreSuggestions,
+  updateOnboarding,completeOnboarding,restartOnboarding,finishTour,restartTour,sendContactMessage,sendAccessRequest,accessRequestedAt,searchFavoriteCandidates,getRelatedFavorites,resolveFavoriteByName,getGenreSuggestions,
   showDashboard,toggleSidebar,searchDashboardReleases,probeFavoriteTaste,getArtistCircle,getLabelRoster,
   supabase:sb,
 };

@@ -12,6 +12,7 @@ import { Header } from '@/components/waxtree/Header';
 import { Modal } from '@/components/waxtree/Modal';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
 import { PlaylistsModal } from '@/components/waxtree/PlaylistsModal';
+import { PremiumModal } from '@/components/waxtree/PremiumModal';
 import { QueueRow } from '@/components/waxtree/QueueRow';
 import { RescanReminder } from '@/components/waxtree/RescanReminder';
 import { RightPanel } from '@/components/waxtree/RightPanel';
@@ -115,7 +116,7 @@ const ModalLayer = ({ state, session, actions }) => {
   if (state.contactModal) return <ContactModal actions={actions} />;
   if (state.heroesModal) return <HeroesModal state={state} actions={actions} />;
   if (state.newReleasesModal) return <NewReleasesModal state={state} actions={actions} />;
-  if (state.premiumModal) return <Modal title="Feature coming soon" close={() => actions.mutateState(value => { value.premiumModal = false; })} maxWidth="400px"><div className="text-center"><div className="mb-2 text-4xl">🔒</div><p className="mb-5 text-[13px] leading-5 text-muted-foreground">We're still working on this — it'll be available soon. Thanks for testing WaxTree!</p><button type="button" className={`${buttonPrimary} w-full py-2.5`} onClick={() => actions.mutateState(value => { value.premiumModal = false; })}>Got it</button></div></Modal>;
+  if (state.premiumModal) return <PremiumModal key={state.premiumModal} limit={state.premiumModal} actions={actions} />;
   return null;
 };
 
