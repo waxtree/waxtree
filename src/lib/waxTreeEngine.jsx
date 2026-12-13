@@ -2539,19 +2539,98 @@ function renderRelatedTracks(){
   notifyReact();
 }
 
-function getRelatedView(){
-  if(!st.nowPlaying)return{status:'Play something to see picks',cards:[]};
-  ensureCosineRelatedLoading(st.nowPlaying);
+// ── Sticky Related Tracks list ─────────────────────────────
+// Asked for 2026-12-13 (a friend's suggestion, choices confirmed by the
+// user): the list no longer resets to the now-playing track's picks on
+// every track change. It holds RELATED_LIST_SIZE cards and keeps them —
+// across track changes, reloads and logins on this device — until each one
+// is either dismissed with its "x" or listened to. Only then does a free
+// slot get refilled, from Cosine picks similar to what's playing now
+// (seeds[0]); older seeds only fill in when the newest one has nothing new
+// left. Anything dismissed, listened or already in History never comes back.
+// Stored per account in localStorage, not in the cloud-synced core payload.
+const RELATED_LIST_SIZE=8,RELATED_SEEDS_MAX=10,RELATED_USED_MAX=500;
+let relatedList=null,relatedListKey=null;
+function getRelatedList(){
+  const key='wt-related-list:'+(wtSession?.user?.id||'anon');
+  if(relatedListKey!==key){
+    relatedListKey=key;
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+    relatedList={
+      cards:Array.isArray(saved?.cards)?saved.cards:[],
+      used:Array.isArray(saved?.used)?saved.used:[],   // videoIds dismissed or listened
+      seeds:Array.isArray(saved?.seeds)?saved.seeds:[], // Cosine ids of played tracks, newest first
+    };
+  }
+  return relatedList;
+}
+function saveRelatedList(){
+  try{localStorage.setItem(relatedListKey,JSON.stringify(relatedList));}
+  catch(e){console.warn('WaxTree: could not persist the Related Tracks list:',e);}
+}
+function cosineItemToCard(item){
+  return{playId:'cosine:'+item.video_id,videoId:item.video_id,title:item.track||item.name,artist:item.artist,
+    thumbUrl:'https://i.ytimg.com/vi/'+item.video_id+'/mqdefault.jpg',resolved:item.resolved,
+    discogsUrl:item.external_link,cosineId:item.id};
+}
+// Takes matching cards out of the list for good (dismissed or listened).
+function retireRelatedCards(match){
+  const list=getRelatedList();
+  const gone=list.cards.filter(match);
+  if(!gone.length)return false;
+  list.cards=list.cards.filter(c=>!match(c));
+  list.used=[...gone.map(c=>c.videoId),...list.used.filter(v=>!gone.some(c=>c.videoId===v))].slice(0,RELATED_USED_MAX);
+  saveRelatedList();
+  return true;
+}
+function dismissRelated(playId){
+  if(retireRelatedCards(c=>c.playId===playId))renderRelatedTracks();
+}
+// Records the now-playing track as the newest seed and fills free slots.
+// Idempotent (only ever adds into empty slots), so it's safe to run on
+// every render. While the newest seed's own picks are still loading it
+// waits instead of filling from an older seed, so a refill really follows
+// what's playing now.
+function fillRelatedList(){
+  const list=getRelatedList();
   const np=st.nowPlaying;
+  let changed=false;
+  const seedId=np?cosineIdMap[np.trackId]:undefined;
+  if(seedId&&list.seeds[0]!==seedId){
+    list.seeds=[seedId,...list.seeds.filter(id=>id!==seedId)].slice(0,RELATED_SEEDS_MAX);
+    changed=true;
+  }
+  const waiting=np&&(seedId===undefined?!relatedGaveUp('id:'+np.trackId):seedId&&!lsGet('cosinecards:'+seedId)&&!relatedGaveUp('cards:'+seedId));
+  if(!waiting&&list.cards.length<RELATED_LIST_SIZE){
+    const taken=new Set([...list.cards.map(c=>c.videoId),...list.used]);
+    if(np?.videoId)taken.add(np.videoId);
+    st.history.forEach(h=>{if(h.videoId)taken.add(h.videoId);});
+    for(const id of list.seeds){
+      for(const item of lsGet('cosinecards:'+id)||[]){
+        if(list.cards.length>=RELATED_LIST_SIZE)break;
+        if(!item.video_id||taken.has(item.video_id)||st.listens['cosine:'+item.video_id]?.badged)continue;
+        taken.add(item.video_id);
+        list.cards.push(cosineItemToCard(item));
+        changed=true;
+      }
+      if(list.cards.length>=RELATED_LIST_SIZE)break;
+    }
+  }
+  if(changed)saveRelatedList();
+  return list;
+}
+function getRelatedView(){
+  const np=st.nowPlaying;
+  if(np)ensureCosineRelatedLoading(np);
+  const list=fillRelatedList();
+  if(list.cards.length)return{status:'',cards:list.cards};
+  if(!np)return{status:'Play something to see picks',cards:[]};
   const cachedId=cosineIdMap[np.trackId];
   if(cachedId===undefined)return{status:relatedGaveUp('id:'+np.trackId)?'Couldn\'t load related tracks — try again later':'Looking up track…',cards:[]};
   if(cachedId===false)return{status:'No related tracks found',cards:[]};
   const cards=lsGet('cosinecards:'+cachedId);
-  if(cards)return{status:cards.length?'':'No related tracks found',cards:cards.map(item=>({
-    playId:'cosine:'+item.video_id,videoId:item.video_id,title:item.track||item.name,artist:item.artist,
-    thumbUrl:'https://i.ytimg.com/vi/'+item.video_id+'/mqdefault.jpg',resolved:item.resolved,
-    discogsUrl:item.external_link,cosineId:item.id,
-  }))};
+  if(cards)return{status:cards.length?'No new related tracks — keep digging':'No related tracks found',cards:[]};
   return{status:relatedGaveUp('cards:'+cachedId)?'Couldn\'t load related tracks — try again later':'Finding related tracks…',cards:[]};
 }
 
@@ -2579,6 +2658,9 @@ function findTrack(id){for(const n of st.nodes){const t=n.data?.tracks?.find(t=>
 function badgeListened(trackId,title,artist){
   if(!trackId||st.listens[trackId]?.badged)return;
   st.listens[trackId]={badged:true};
+  // A listened pick leaves the sticky Related Tracks list (see fillRelatedList).
+  const playingVideo=st.nowPlaying?.videoId;
+  retireRelatedCards(c=>c.playId===trackId||(!!playingVideo&&c.videoId===playingVideo));
   const found=findTrackAndNode(trackId);
   const tr=found?.track||findTrack(trackId);
   st.history.unshift({id:trackId,title,artistName:artist,ts:Date.now(),
@@ -7228,7 +7310,7 @@ export const waxTreeActions={
   getDigitalLibraryEntries,groupTracksByRelease,handleDiscogsCallback,inDiscogsCollection,inDiscogsWantlist,isOwned,linkLibrary,logQueue,
   liveSearchTick,matchLibraryWithDiscogs,moveNodeToBranch,mutateState,nodeFullyExplored,parseGenreYearChipName,parseYoutubeUrlInput,pickResult,removeChip,removeExploreYear,
   fetchGenreYearReleaseDetails,getGenreYearReleaseDetail,
-  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,scanFollowsForNewReleases,
+  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,dismissRelated,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,scanFollowsForNewReleases,
   resolveStoreUrl,selectNode,setTheme,stopPlay,submitYoutubeLink,syncDiscogsAccount,syncYtPlayer,toggleExploreStyle,toggleFollow,toggleLike,togglePin,uploadAvatar,
   ytGetSnapshot,ytSeekFraction,ytTogglePlayPause,
   badgeListened,baseTitleKey,extractRemixCandidate,getCloneRelease,getDeejayRelease,getDeezerRelease,getDeezerPreviewUrl,getHardwaxAudioBlobUrl,getHardwaxAudioPreview,getHardwaxComment,getResolvedRemixArtist,getYoyakuRelease,matchCloneTrack,matchDeejayTrack,matchDeezerTrack,matchYoyakuTrack,normalizeStr,playDeezerPreview,

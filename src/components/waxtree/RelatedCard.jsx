@@ -1,7 +1,9 @@
-import { ChevronRight, Heart, Play, Tag } from 'lucide-react';
+import { ChevronRight, Heart, Play, Tag, X } from 'lucide-react';
 import { useState } from 'react';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
 
+// One pick in the sticky Related Tracks list. The x takes it out for good
+// and a new pick fills its place (see fillRelatedList in the engine).
 export const RelatedCard = ({ card, state, actions }) => {
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const track = { id: card.playId, title: card.title, artistName: card.artist, videoId: card.videoId, thumbUrl: card.thumbUrl, resolved: card.resolved };
@@ -33,6 +35,9 @@ export const RelatedCard = ({ card, state, actions }) => {
           <ChevronRight className="size-3.5" />
         </button>
       )}
+      <button type="button" title="Remove" aria-label={`Remove ${card.title} from Related Tracks`} onClick={() => actions.dismissRelated(card.playId)} className="flex items-center justify-center text-muted-foreground/70 hover:text-destructive">
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 };
