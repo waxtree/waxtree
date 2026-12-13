@@ -3808,14 +3808,14 @@ async function sendContactMessage(kind,message){
     return{ok:false,error:'It didn’t go through — please try again in a moment.'};
   }
 }
-// "Request access" in the Feature-coming-soon popup: a free account that hit
+// "Request access" in the Feature-coming-soon popup: an account that hit
 // a limit ('branches' or 'nodes') asks the team for more. Rides on
 // contact_messages (kind 'access', page 'limit:<limit>') so it lands in the
 // same /admin inbox. A partial unique index there allows one request per
 // user per limit (supabase/access_requests.sql): a duplicate insert (23505)
 // is just "already asked", and the local flag below skips even that round
 // trip and keeps the popup saying so after a reload.
-const ACCESS_LIMITS={branches:`Hit the free limit of ${FREE_WOOD_LIMIT} branches — asking for access to more.`,nodes:`Hit the free limit of ${FREE_NODE_LIMIT} nodes per branch — asking for access to more.`};
+const ACCESS_LIMITS={branches:`Hit the branch limit (${FREE_WOOD_LIMIT} branches) — asking for access to more.`,nodes:`Hit the node limit (${FREE_NODE_LIMIT} nodes per branch) — asking for access to more.`};
 function accessRequestKey(){return wtSession?'wt-access-requests:'+wtSession.user.id:null;}
 function readAccessRequests(){
   const key=accessRequestKey();

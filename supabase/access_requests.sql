@@ -5,7 +5,7 @@
 -- Access requests reuse contact_messages, so they show up in the same admin
 -- inbox:
 --   kind    = 'access'
---   page    = 'limit:branches' or 'limit:nodes' (the free limit that was hit)
+--   page    = 'limit:branches' or 'limit:nodes' (the limit that was hit)
 --   user_id = the signed-in user (RLS already enforces auth.uid() = user_id)
 --   created_at = when it was sent
 -- The partial unique index below allows one request per user per limit, so a
