@@ -1,4 +1,5 @@
 import { SUPABASE_KEY as SB_KEY, SUPABASE_URL as SB_URL, supabase as sb } from './supabase';
+import { catalogObserveBandcampDiscography, catalogObserveBandcampRelease, catalogObserveDiscogs } from './catalogWriter';
 
 // ── Token ──────────────────────────────────────────────────
 const getToken=()=>localStorage.getItem('discogs_token')||'';
@@ -3674,12 +3675,16 @@ async function dReqRaw(path,p={},_retry=0,opts={}){
   }
   if(!res.ok)throw new Error(`Discogs ${res.status}`);return res.json();
 }
+// Every Discogs response also goes to the shared WaxTree catalog
+// (catalogWriter.js) — fire-and-forget, write-only for now, so it can never
+// slow down or change what this call returns.
 async function dReq(path,p={},opts={}){
   const cacheKey=discogsCacheKey(path,p);
   const cached=await getSharedSearchCache(cacheKey);
-  if(cached)return cached;
+  if(cached){catalogObserveDiscogs(path,p,cached);return cached;}
   const data=await dReqRaw(path,p,0,opts);
   pushSharedSearchCache(cacheKey,data);
+  catalogObserveDiscogs(path,p,data);
   return data;
 }
 // Releases included alongside artist/label, matching how a plain search on
@@ -4150,6 +4155,8 @@ async function fetchBcNodeData(nodeId){
     if(error)throw new Error(error.message);
     if(!data?.resolved)throw new Error("Couldn't load this Bandcamp page");
     const isLabel=node.type==='bcLabel';
+    // Bandcamp-only artist/label: no Discogs id to attach it to.
+    catalogObserveBandcampDiscography({ownerType:isLabel?'label':'artist',name:node.name,bandUrl:bcUrl,data});
     const releases=(data.releases||[]).map(bcRel=>{
       const rid='bcn:'+nodeId+':'+bcRel.url;
       const creditedArtist=isLabel?((bcRel.artist||'').split(',')[0].trim()||null):null;
@@ -5996,6 +6003,10 @@ async function fetchBandcampOnly(nodeId){
     // instead of scraping the same /music page a second time in a row.
     const bcData=await fetchBcDiscographyCached(knownBandUrl);
     if(!bcData?.resolved){bcOnlyCacheMap[nodeId]={status:'unresolved',releases:[]};rr();return;}
+    // knownBandUrl is verified as this Discogs artist's/label's own page
+    // (Discogs profile link or the domain identity check above), so the
+    // catalog may attach it to their Discogs row.
+    catalogObserveBandcampDiscography({ownerType:node.type,discogsId:node.discogsId,name,bandUrl:knownBandUrl,data:bcData});
     const discogsEntries=discogsReleases.map(r=>({
       title:normalizeStr(r.title||''),
       artist:isLabelNode?normalizeStr(stripDiscogsSuffix(r.artist||'')):null,
@@ -6051,6 +6062,7 @@ async function fetchBcOnlyReleaseDetails(releases){
     try{
       const{data,error}=await sb.functions.invoke('bc-release-detail',{body:{url:r.bcUrl}});
       if(error)throw new Error(error.message);
+      catalogObserveBandcampRelease({url:r.bcUrl,title:r.album,artistCredit:r.releaseArtistName||r.trackArtistName,data});
       const tracks=(data?.tracks||[]).map((t,i)=>{
         const id='bconlyt:'+r.bcUrl+':'+i;
         const track={
