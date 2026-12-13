@@ -1,5 +1,6 @@
 import { SUPABASE_KEY as SB_KEY, SUPABASE_URL as SB_URL, supabase as sb } from './supabase';
 import { catalogObserveBandcampDiscography, catalogObserveBandcampRelease, catalogObserveDiscogs } from './catalogWriter';
+import { applyCatalogVideoIds, catalogLabelArtistNames, catalogLoadArtist, catalogLoadLabel, catalogLoadReleases, releaseIdOf } from './catalogReader';
 
 // ── Token ──────────────────────────────────────────────────
 const getToken=()=>localStorage.getItem('discogs_token')||'';
@@ -4854,17 +4855,29 @@ function pushSharedNodeCache(type,discogsId,data){
   sb.from('discogs_node_cache').upsert({id:type+':'+discogsId,type,discogs_id:String(discogsId),data,cached_at:new Date().toISOString()})
     .then(({error})=>{if(error)console.warn('WaxTree: shared node cache push failed (non-fatal):',error);});
 }
-async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=false){
-  const c=getCachedNodeData('artist',discogsId);if(c)return c;
-  const shared=await getSharedNodeCache('artist',discogsId);
-  if(shared&&!isCancelled()){lsSet('a7:'+discogsId,shared);return shared;}
+// Sources, in order: this browser's cache → the shared WaxTree catalog
+// (catalogReader.js — whole node, no Discogs call) → the old shared node
+// cache → Discogs. On the Discogs path every release the catalog already
+// has is taken from there, so only missing releases cost a Discogs call.
+// opts.fresh (background refresh of a stale catalog node) skips the
+// caches and re-lists from Discogs.
+async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=false,opts={}){
+  if(!opts.fresh){
+    const c=getCachedNodeData('artist',discogsId);if(c)return c;
+  }
+  const cat=opts.fresh?null:await catalogLoadArtist(discogsId);
+  const fromCatalog=Boolean(cat?.complete);
+  if(!fromCatalog&&!opts.fresh){
+    const shared=await getSharedNodeCache('artist',discogsId);
+    if(shared&&!isCancelled()){lsSet('a7:'+discogsId,shared);return shared;}
+  }
   // Newest-first: fetchReleaseBatches below stops once it hits the 200-track
   // cap, so for a discography bigger than that, whichever end we start from
   // is the only end that ever gets fetched. Oldest-first meant a prolific
   // artist's most recent releases (often the ones actually worth digging
   // for) could be excluded entirely if their back catalog alone exceeded
   // the cap.
-  const[artData,relData]=await Promise.all([
+  const[artData,relData]=fromCatalog?[cat.artData,cat.relData]:await Promise.all([
     dReq('/artists/'+discogsId),
     dReq('/artists/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'})
   ]);
@@ -4879,17 +4892,19 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
   // separate Discogs listings; this catches the vinyl one by title even
   // when the specific entry fetched below turns out to be the digital one.
   const vinylTitles=new Set(relData.releases.filter(r=>/vinyl/i.test(r.format||'')).map(r=>normalizeStr(r.title||'')));
+  const catalogRds=fromCatalog?cat.rds:await catalogLoadReleases(relList.map(releaseIdOf));
   const{rawTracks,needsCover}=await fetchReleaseBatches(relList,200,isCancelled,async rel=>{
     let fetchId,releaseUrl,rd;
     if(rel.type==='master'){
       releaseUrl=`https://www.discogs.com/master/${rel.id}`;
-      if(rel.main_release){fetchId=rel.main_release;rd=await dReq('/releases/'+fetchId);}
+      if(rel.main_release){fetchId=rel.main_release;rd=catalogRds.get(fetchId)||await dReq('/releases/'+fetchId);}
       else{fetchId='m'+rel.id;rd=await dReq('/masters/'+rel.id);}
     }else{
       fetchId=rel.id;releaseUrl=`https://www.discogs.com/release/${rel.id}`;
-      rd=await dReq('/releases/'+fetchId);
+      rd=catalogRds.get(rel.id)||await dReq('/releases/'+fetchId);
     }
     const entries=buildTrackEntries(rd,fetchId,releaseUrl,rel.year,rel.label,rel.thumb||'',vinylTitles);
+    applyCatalogVideoIds(entries,rd);
     const needsCoverItem=(entries.length&&!entries[0].thumbUrl)
       ?{entries,artistName:artData.name,releaseTitle:rd.title||rel.title||'',year:rd.year||rel.year}
       :null;
@@ -4921,12 +4936,13 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
     // (the other 85 were remix/compilation/producer credits, never meant
     // to be fetched as her own discography); 43 tracks from 21 releases
     // is completely normal, the "106" was just measuring the wrong thing.
-    tracks,trackCount:relList.length,
+    tracks,trackCount:(fromCatalog&&cat.trackCount)||relList.length,
     bandcampUrl:extractBandcampUrl(artData.urls),
     _v:TRACK_DATA_VERSION
   };
   lsSet('a7:'+discogsId,nd);
-  pushSharedNodeCache('artist',discogsId,nd);
+  if(!fromCatalog)pushSharedNodeCache('artist',discogsId,nd);
+  if(fromCatalog&&cat.stale&&!skipEnrichment)scheduleCatalogRefresh('artist',discogsId);
 
   // Background: correlated artists (secondary sidebar data) and missing cover art —
   // neither blocks the track list from appearing. Skipped when the caller
@@ -4940,7 +4956,12 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
     if(topLabelId){
       (async()=>{
         try{
-          const lRel=await dReq('/labels/'+topLabelId+'/releases',{per_page:'30',sort:'year'});
+          // A node served from the catalog takes these from the catalog too,
+          // so opening it costs no Discogs call at all.
+          const catalogNames=fromCatalog?await catalogLabelArtistNames(topLabelId):[];
+          const lRel=catalogNames.length
+            ?{releases:catalogNames.map(artist=>({artist}))}
+            :await dReq('/labels/'+topLabelId+'/releases',{per_page:'30',sort:'year'});
           const seen=new Set([artData.name.toLowerCase().replace(/\s+/g,'')]);
           nd.correlatedArtists=lRel.releases
             // "Various" is Discogs' own compilation marker; "Unknown
@@ -4953,7 +4974,7 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
             .filter(a=>{if(seen.has(a.k))return false;seen.add(a.k);return true;})
             .slice(0,10).map(a=>a.name);
           lsSet('a7:'+discogsId,nd);rr();
-          pushSharedNodeCache('artist',discogsId,nd);
+          if(!fromCatalog)pushSharedNodeCache('artist',discogsId,nd);
         }catch{}
       })();
     }
@@ -4963,15 +4984,22 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
   return nd;
 }
 
-async function fetchLabelData(discogsId,isCancelled=()=>false){
-  const c=getCachedNodeData('label',discogsId);if(c)return c;
-  const shared=await getSharedNodeCache('label',discogsId);
-  if(shared&&!isCancelled()){lsSet('l8:'+discogsId,shared);return shared;}
+// Same source order as fetchArtistData() above.
+async function fetchLabelData(discogsId,isCancelled=()=>false,opts={}){
+  if(!opts.fresh){
+    const c=getCachedNodeData('label',discogsId);if(c)return c;
+  }
+  const cat=opts.fresh?null:await catalogLoadLabel(discogsId);
+  const fromCatalog=Boolean(cat?.complete);
+  if(!fromCatalog&&!opts.fresh){
+    const shared=await getSharedNodeCache('label',discogsId);
+    if(shared&&!isCancelled()){lsSet('l8:'+discogsId,shared);return shared;}
+  }
   // Newest-first — see fetchArtistData()'s comment above the same change.
   // A label with a big back catalog was showing releases up to ~2020 and
   // no newer, digital-only ones included, purely because the 200-track cap
   // was being spent walking oldest-to-newest and never got there.
-  const[labData,relData]=await Promise.all([
+  const[labData,relData]=fromCatalog?[cat.labData,cat.relData]:await Promise.all([
     dReq('/labels/'+discogsId),
     dReq('/labels/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'})
   ]);
@@ -4984,11 +5012,13 @@ async function fetchLabelData(discogsId,isCancelled=()=>false){
   // separate Discogs listings; this catches the vinyl one by title even
   // when the specific entry fetched below turns out to be the digital one.
   const vinylTitles=new Set(relData.releases.filter(r=>/vinyl/i.test(r.format||'')).map(r=>normalizeStr(r.title||'')));
+  const catalogRds=fromCatalog?cat.rds:await catalogLoadReleases(relData.releases.map(r=>r.id));
   const{rawTracks,needsCover}=await fetchReleaseBatches(relData.releases,200,isCancelled,async rel=>{
-    const rd=await dReq('/releases/'+rel.id);
+    const rd=catalogRds.get(rel.id)||await dReq('/releases/'+rel.id);
     const artistId=rd.artists?.[0]?.id||null;
     const artistName=stripDiscogsSuffix(rd.artists?.[0]?.name||rel.artist||'');
     const entries=buildTrackEntries(rd,rel.id,`https://www.discogs.com/release/${rel.id}`,rel.year,artistName,rel.thumb||'',vinylTitles);
+    applyCatalogVideoIds(entries,rd);
     entries.forEach(e=>{
       // Various Artists release: use the per-track credit instead of the
       // release-level "Various" placeholder, for both the displayed
@@ -5031,10 +5061,55 @@ async function fetchLabelData(discogsId,isCancelled=()=>false){
     _v:TRACK_DATA_VERSION
   };
   lsSet('l8:'+discogsId,nd);
-  pushSharedNodeCache('label',discogsId,nd);
+  if(!fromCatalog)pushSharedNodeCache('label',discogsId,nd);
+  if(fromCatalog&&cat.stale)scheduleCatalogRefresh('label',discogsId);
   resolveCoversInBackground(needsCover,'l8:'+discogsId,isCancelled,nd);
   return nd;
 }
+
+// A node served from the catalog whose data is over 30 days old opens
+// instantly, then gets re-listed from Discogs in the background, fetching
+// only the releases the app hasn't stored itself yet: the first refresh of
+// a node copied from the old node cache re-reads its releases once, later
+// ones only cost the listing plus genuinely new releases. One at a time, a
+// few seconds apart, at most 10 waiting, each node once per session, so
+// opening many old nodes can't flood the shared Discogs proxy.
+const catalogRefreshQueue=[];
+const catalogRefreshSeen=new Set();
+let catalogRefreshRunning=false;
+// The fresh data replaces the node's, keeping any YouTube match already
+// found for a track (findYtMatch/submitYoutubeLink patch them in place).
+const applyRefreshedNodeData=(type,discogsId,nd)=>{
+  let changed=false;
+  st.nodes.forEach(n=>{
+    if(n.type!==type||String(n.discogsId)!==String(discogsId)||!n.data)return;
+    const knownVideos=new Map((n.data.tracks||[]).filter(t=>t.videoId).map(t=>[t.id,t.videoId]));
+    (nd.tracks||[]).forEach(t=>{if(!t.videoId&&knownVideos.has(t.id))t.videoId=knownVideos.get(t.id);});
+    n.data=nd;changed=true;
+  });
+  if(changed){lsSet((type==='label'?'l8:':'a7:')+discogsId,nd);rr();}
+};
+const runCatalogRefresh=async()=>{
+  catalogRefreshRunning=true;
+  while(catalogRefreshQueue.length){
+    const{type,discogsId}=catalogRefreshQueue.shift();
+    await new Promise(r=>setTimeout(r,4000));
+    try{
+      const nd=type==='label'
+        ?await fetchLabelData(discogsId,()=>false,{fresh:true})
+        :await fetchArtistData(discogsId,()=>false,false,{fresh:true});
+      applyRefreshedNodeData(type,discogsId,nd);
+    }catch(e){console.warn('WaxTree: background refresh failed (non-fatal):',e?.message||e);}
+  }
+  catalogRefreshRunning=false;
+};
+const scheduleCatalogRefresh=(type,discogsId)=>{
+  const key=type+':'+discogsId;
+  if(catalogRefreshSeen.has(key)||catalogRefreshQueue.length>=10)return;
+  catalogRefreshSeen.add(key);
+  catalogRefreshQueue.push({type,discogsId});
+  if(!catalogRefreshRunning)runCatalogRefresh();
+};
 
 // Full, un-capped release-title listing for one artist/label — separate
 // from fetchArtistData/fetchLabelData's own release fetch above, which
