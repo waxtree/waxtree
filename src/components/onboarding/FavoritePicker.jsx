@@ -83,11 +83,11 @@ export const FavoritePicker = ({ kind, items, artistFavs, labelFavs, actions, on
           onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }}
           aria-label={`Search for ${article} ${noun}`}
           placeholder={`Search for ${article} ${noun}…`}
-          className="w-full rounded-xl border-[1.5px] border-border bg-input py-2.5 pl-10 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary"
+          className="w-full rounded-md border border-border bg-card py-2.5 pl-10 pr-3 text-[15px] text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_14%,transparent)]"
         />
         {showPanel && (
-          <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 max-h-80 overflow-y-auto rounded-xl border border-border bg-card py-1 shadow-lg">
-            {results.discogs.length > 0 && <span className="block px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">On Discogs</span>}
+          <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 max-h-80 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-[0_10px_30px_-10px_rgba(18,38,27,.3)]">
+            {results.discogs.length > 0 && <span className="block px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">On Discogs</span>}
             {results.discogs.slice(0, 5).map(result => (
               <FavoriteResultRow
                 key={`d${result.id}`}
@@ -98,10 +98,10 @@ export const FavoritePicker = ({ kind, items, artistFavs, labelFavs, actions, on
                 onAdd={() => add(discogsFavorite(result))}
               />
             ))}
-            {results.discogsFailed && <p className="px-3 py-2 text-[11px] text-destructive">Discogs didn't respond — try again in a moment.</p>}
+            {results.discogsFailed && <p className="px-2.5 py-2 text-xs text-destructive">Discogs didn't respond — try again in a moment.</p>}
             {/* Bandcamp is the supplement for acts Discogs doesn't list — always below Discogs, and kept short. */}
-            {discogsHasNothing && <p className="px-3 py-2 text-[11px] text-muted-foreground">Nothing on Discogs for this search.</p>}
-            {results.bandcamp.length > 0 && <span className="block px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Also on Bandcamp</span>}
+            {discogsHasNothing && <p className="px-2.5 py-2 text-xs text-muted-foreground">Nothing on Discogs for this search.</p>}
+            {results.bandcamp.length > 0 && <span className="block px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">Also on Bandcamp</span>}
             {results.bandcamp.slice(0, MAX_BANDCAMP_ROWS).map(result => (
               <FavoriteResultRow
                 key={result.id}
@@ -114,18 +114,18 @@ export const FavoritePicker = ({ kind, items, artistFavs, labelFavs, actions, on
               />
             ))}
             {!hasResults && !results.discogsFailed && <p className="px-3 py-3 text-xs text-muted-foreground">{searching ? 'Searching…' : `No ${noun} found for "${query.trim()}".`}</p>}
-            {hasResults && searching && <p className="px-3 py-2 text-[11px] text-muted-foreground">Still searching…</p>}
+            {hasResults && searching && <p className="px-2.5 py-2 text-xs text-muted-foreground">Still searching…</p>}
           </div>
         )}
       </div>
 
       {items.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label={`Your favourite ${noun}s`}>
+        <ul className="mt-4 flex flex-wrap gap-1.5" aria-label={`Your favourite ${noun}s`}>
           {items.map(item => (
-            <li key={favoriteKey(item)} className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-1 pl-3 pr-1.5 text-[13px] font-medium text-foreground">
+            <li key={favoriteKey(item)} className="flex items-center gap-1.5 rounded-md border border-primary/30 bg-card py-1 pl-2.5 pr-1 text-sm font-medium text-foreground">
               {item.name}
-              {item.source === 'bandcamp' && <span className="rounded-full bg-card px-1.5 text-[9px] uppercase text-muted-foreground">Bandcamp</span>}
-              <button type="button" onClick={() => onRemove(item)} aria-label={`Remove ${item.name}`} className="flex size-5 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary hover:text-primary-foreground">
+              {item.source === 'bandcamp' && <span className="text-xs font-normal text-muted-foreground">Bandcamp</span>}
+              <button type="button" onClick={() => onRemove(item)} aria-label={`Remove ${item.name}`} className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
                 <X className="size-3" aria-hidden="true" />
               </button>
             </li>
@@ -134,8 +134,8 @@ export const FavoritePicker = ({ kind, items, artistFavs, labelFavs, actions, on
       )}
 
       {related.length > 0 && (
-        <div className="mt-6">
-          <span className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Related to your picks</span>
+        <div className="mt-8">
+          <h2 className="mb-2.5 text-[13px] font-medium text-muted-foreground">Related to your picks</h2>
           <div className="flex flex-wrap gap-2">
             {related.map(name => (
               <button
@@ -143,7 +143,7 @@ export const FavoritePicker = ({ kind, items, artistFavs, labelFavs, actions, on
                 type="button"
                 disabled={resolving === name}
                 onClick={() => addRelated(name)}
-                className="rounded-full border border-border bg-card px-3 py-1 text-[13px] text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
+                className="rounded-md border border-dashed border-border px-2.5 py-1 text-[13px] text-foreground/80 transition-colors hover:border-primary/50 hover:bg-card hover:text-foreground disabled:opacity-50"
               >
                 + {name}
               </button>

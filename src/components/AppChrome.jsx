@@ -1,42 +1,40 @@
 import { useEffect, useState } from 'react';
 
-// light.--wt-accent and dark.--wt-accent are logo.svg's own two greens
-// (#3DAE79, #5EC47B) — light's used to be #3DAE5A, a shade that was never
-// actually in the logo (confirmed live 2026-08-12: visibly off against the
-// real mark on login/register/landing). dark's already matched. Keep these
-// two exact if the logo ever changes; everything else here (genre tags,
-// Bandcamp/Beatport brand colors, neutral backgrounds) is intentionally
-// its own thing, not meant to trace back to the logo.
+// Mirrors index.css's :root / .dark tokens (redesign, Dec 2026): sage paper and
+// forest ink in light, deep forest night in dark, the auth screens' lime
+// only as a highlight. The old rule here (accent = logo.svg's #3DAE79 /
+// #5EC47B) is retired with the redesign; the mark itself keeps its own
+// greens. Genre tags and Bandcamp/Beatport brand colors stay their own thing.
 const palettes = {
   dark: {
-    '--wt-bg': '#09090B',
-    '--wt-surface': '#111114',
-    '--wt-elevated': '#17171B',
-    '--wt-hover': '#1F1F25',
-    '--wt-text': '#E8EDEA',
-    '--wt-muted': '#7A9A8A',
-    '--wt-faint': '#3E5A4A',
-    '--wt-accent': '#5EC47B',
-    '--wt-accent-light': '#90E0AA',
-    '--wt-border': '#1E1E25',
-    '--wt-input': '#17171B',
-    '--wt-error': '#F47B5E',
-    '--wt-shadow': '0 8px 32px rgba(0,0,0,.85)',
+    '--wt-bg': '#0D1410',
+    '--wt-surface': '#131B16',
+    '--wt-elevated': '#19231C',
+    '--wt-hover': '#1E2921',
+    '--wt-text': '#E4E9DE',
+    '--wt-muted': '#94A396',
+    '--wt-faint': '#5C6B60',
+    '--wt-accent': '#A6E46F',
+    '--wt-accent-light': '#B1F678',
+    '--wt-border': '#26322A',
+    '--wt-input': '#19231C',
+    '--wt-error': '#E8846A',
+    '--wt-shadow': '0 10px 30px -8px rgba(0,0,0,.7)',
   },
   light: {
-    '--wt-bg': '#E8F0EA',
-    '--wt-surface': '#F4FBF6',
-    '--wt-elevated': '#EAF2EC',
-    '--wt-hover': '#D4E8D8',
-    '--wt-text': '#1B2D22',
-    '--wt-muted': '#3D6B4E',
-    '--wt-faint': '#8FB09A',
-    '--wt-accent': '#3DAE79',
-    '--wt-accent-light': '#5EC47B',
-    '--wt-border': '#C0D9C7',
-    '--wt-input': '#FFFFFF',
-    '--wt-error': '#D94F2E',
-    '--wt-shadow': '0 8px 32px rgba(0,0,0,.12)',
+    '--wt-bg': '#E9F1E5',
+    '--wt-surface': '#F7FAF3',
+    '--wt-elevated': '#E2EADC',
+    '--wt-hover': '#DCE5D5',
+    '--wt-text': '#12261B',
+    '--wt-muted': '#48594C',
+    '--wt-faint': '#8A9289',
+    '--wt-accent': '#165E40',
+    '--wt-accent-light': '#2E7A55',
+    '--wt-border': '#CCD8C6',
+    '--wt-input': '#F7FAF3',
+    '--wt-error': '#B5432A',
+    '--wt-shadow': '0 10px 30px -10px rgba(18,38,27,.22)',
   },
 };
 

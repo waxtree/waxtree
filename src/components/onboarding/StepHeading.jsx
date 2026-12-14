@@ -1,7 +1,6 @@
-export const StepHeading = ({ eyebrow, title, subtitle }) => (
-  <div className="mb-6">
-    {eyebrow && <span className="mb-2 inline-block rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary">{eyebrow}</span>}
-    <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-[28px]">{title}</h1>
-    {subtitle && <p className="mt-2 text-sm leading-6 text-muted-foreground">{subtitle}</p>}
+export const StepHeading = ({ title, subtitle }) => (
+  <div className="mb-8">
+    <h1 className="font-heading text-[32px] font-bold leading-[1.15] text-foreground max-sm:text-[26px]">{title}</h1>
+    {subtitle && <p className="mt-3 max-w-[54ch] text-[15px] leading-7 text-muted-foreground">{subtitle}</p>}
   </div>
 );

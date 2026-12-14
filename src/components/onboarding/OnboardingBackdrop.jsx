@@ -1,8 +1,9 @@
-// White canvas with soft brand-green light leaking in from the corners.
+// The auth screens' hand-drawn kit, kept to the edges so the questions stay
+// the focus: the vinyl half off the bottom-left, the asterisk up top-right.
+// Flat paper behind them, no blurred blobs.
 export const OnboardingBackdrop = () => (
-  <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-    <div className="absolute -left-40 -top-40 size-[560px] rounded-full bg-accent/25 blur-3xl" />
-    <div className="absolute -bottom-52 -right-40 size-[620px] rounded-full bg-primary/20 blur-3xl" />
-    <div className="absolute left-1/2 top-1/3 size-[460px] -translate-x-1/2 rounded-full bg-muted/70 blur-3xl" />
+  <div className="pointer-events-none absolute inset-0 overflow-hidden max-md:hidden" aria-hidden="true">
+    <img src="/auth/kit/vinyl.png" alt="" className="absolute -bottom-28 -left-28 w-[340px] opacity-60" />
+    <img src="/auth/kit/asterisk.png" alt="" className="absolute right-[8%] top-24 w-14 opacity-70" />
   </div>
 );

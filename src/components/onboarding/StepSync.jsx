@@ -1,10 +1,10 @@
-import { CheckCircle2, FolderOpen, Loader2 } from 'lucide-react';
+import { CheckCircle2, Disc3, FolderOpen, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { StepHeading } from '@/components/onboarding/StepHeading';
 import { hasLibrary } from '@/lib/onboardingRules';
 
-const primaryButton = 'inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50';
-const outlineButton = 'inline-flex items-center gap-2 rounded-full border-[1.5px] border-border bg-white px-5 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50';
+const primaryButton = 'inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50';
+const outlineButton = 'inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50';
 
 // Phones and a few browsers can't pick a whole folder — they get the escape link only.
 const folderPickerSupported = 'webkitdirectory' in document.createElement('input');
@@ -45,23 +45,22 @@ export const StepSync = ({ state, session, actions }) => {
   return (
     <>
       <StepHeading
-        eyebrow="Sync"
-        title="Sync your music library & Discogs"
-        subtitle="This is how WaxTree learns what you already own. It lets us tag it while you dig and spend your time on music that's new to you."
+        title="Your library and Discogs"
+        subtitle="This is how Waxtree learns what you already own. It lets us tag it while you dig and spend your time on music that's new to you."
       />
 
-      <section className="rounded-2xl border border-border bg-white p-4">
-        <div className="mb-1 flex items-center gap-2">
+      <section className="rounded-lg border border-border bg-card p-5">
+        <div className="mb-1.5 flex items-center gap-2">
           <FolderOpen className="size-4 text-primary" aria-hidden="true" />
-          <strong className="text-sm text-foreground">Your local music folder</strong>
-          <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">Required</span>
+          <strong className="text-[15px] font-semibold text-foreground">Your local music folder</strong>
+          <span className="ml-auto text-xs font-medium text-primary">Required</span>
         </div>
         <p className="text-[13px] leading-5 text-muted-foreground">
           Your files are read right here in your browser — they never leave your computer. WaxTree only keeps track titles and artists.
         </p>
 
         {linked && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-primary/10 p-3 text-[13px] leading-5 text-foreground">
+          <div className="mt-3 flex items-start gap-2.5 rounded-md bg-accent/35 p-3 text-[13px] leading-5 text-foreground">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             <div>
               <strong className="block">{trackCount.toLocaleString()} tracks linked — all good.</strong>
@@ -104,10 +103,11 @@ export const StepSync = ({ state, session, actions }) => {
         )}
       </section>
 
-      <section className="mt-4 rounded-2xl border border-border bg-white p-4">
-        <div className="mb-1 flex items-center gap-2">
-          <strong className="text-sm text-foreground">Your Discogs account</strong>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">Optional</span>
+      <section className="mt-3 rounded-lg border border-border bg-card p-5">
+        <div className="mb-1.5 flex items-center gap-2">
+          <Disc3 className="size-4 text-primary" aria-hidden="true" />
+          <strong className="text-[15px] font-semibold text-foreground">Your Discogs account</strong>
+          <span className="ml-auto text-xs font-medium text-muted-foreground">Optional</span>
         </div>
         <p className="text-[13px] leading-5 text-muted-foreground">Bring in your collection and wantlist so WaxTree knows your vinyl too.</p>
         {state.discogsUser ? (

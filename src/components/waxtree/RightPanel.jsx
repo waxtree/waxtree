@@ -47,9 +47,12 @@ export const RightPanel = ({ state, actions }) => {
   const mobilePlayerBar = playing ? 'max-sm:!flex max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:z-40 max-sm:max-h-[70vh] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-4px_16px_rgba(0,0,0,.18)]' : '';
 
   return (
-    <aside id="right-panel" className={`flex min-h-0 flex-col border-l border-border bg-card max-[900px]:hidden ${mobilePlayerBar}`}>
+    <aside id="right-panel" className={`flex min-h-0 flex-col border-l border-border bg-sidebar max-[900px]:hidden ${mobilePlayerBar}`}>
       {!playing ? (
-        <div className="px-3 py-[18px] text-center text-xs text-muted-foreground/70">▶&nbsp;&nbsp;Nothing playing</div>
+        <div className="border-b border-border px-4 py-5">
+          <p className="text-[13px] font-medium">Nothing playing</p>
+          <p className="mt-1 text-[13px] leading-5 text-muted-foreground">Press play on any track. What sounds like it shows up below.</p>
+        </div>
       ) : (
         <div className="shrink-0 border-b border-border">
           <div className="px-3 py-2.5">
@@ -116,8 +119,8 @@ export const RightPanel = ({ state, actions }) => {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3 max-sm:hidden">
-        <span className="mb-2 block border-b border-border pb-2 text-[11px] font-bold uppercase tracking-[.06em] text-muted-foreground/70">Related Tracks</span>
-        {related.cards.length ? related.cards.map(card => <RelatedCard key={card.playId} card={card} state={state} actions={actions} />) : <span className="mt-6 block text-center text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground/70 opacity-50">{related.status}</span>}
+        <h2 className="mb-2 border-b border-border pb-2 text-[13px] font-medium">Sounds like this</h2>
+        {related.cards.length ? related.cards.map(card => <RelatedCard key={card.playId} card={card} state={state} actions={actions} />) : playing && <p className="mt-4 text-[13px] leading-5 text-muted-foreground">{related.status}</p>}
       </div>
     </aside>
   );

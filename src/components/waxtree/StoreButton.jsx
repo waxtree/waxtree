@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
+import { textLinkBase } from '@/lib/waxtreeUi';
 
 export const StoreButton = ({ source, directUrl, artistProfileUrl, releaseTitle, artist, label, isLabel, actions }) => {
   const [loading, setLoading] = useState(false);
@@ -18,13 +19,20 @@ export const StoreButton = ({ source, directUrl, artistProfileUrl, releaseTitle,
     if (nextTab && !nextTab.closed) nextTab.location.href = url;
     else window.open(url, '_blank', 'noreferrer');
   };
-  const sourceStyle = isBandcamp
-    ? directUrl ? 'border-[rgba(29,160,195,.5)] text-[#1DA0C3] hover:border-[#1DA0C3] hover:bg-[rgba(29,160,195,.12)]' : 'border-border hover:border-[#1DA0C3] hover:text-[#1DA0C3]'
-    : directUrl ? 'border-[rgba(1,228,124,.5)] text-[#01E47C] hover:border-[#01E47C] hover:bg-[rgba(1,228,124,.12)]' : 'border-border hover:border-[#01E47C] hover:text-[#01E47C]';
+  // A confirmed page for this exact release reads as a firm link; a search
+  // fallback stays quieter, so the eye learns which one is a sure thing.
+  const name = isBandcamp ? 'Bandcamp' : 'Beatport';
 
   return (
-    <button type="button" disabled={loading} onClick={open} className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[20px] border-[1.5px] px-[11px] py-[5px] text-[11px] text-muted-foreground transition-colors disabled:opacity-50 ${sourceStyle}`}>
-      {loading ? '…' : <>{isBandcamp ? 'Bandcamp' : 'Beatport'}<ArrowUpRight className="size-3" /></>}
+    <button
+      type="button"
+      disabled={loading}
+      onClick={open}
+      title={directUrl ? `Open this release on ${name}` : `Search ${name}`}
+      className={`${textLinkBase} ${directUrl ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
+    >
+      {loading ? 'Opening…' : name}
+      <ArrowUpRight aria-hidden="true" className="size-3" />
     </button>
   );
 };

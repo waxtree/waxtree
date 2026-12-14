@@ -1,22 +1,23 @@
 import { ArtistIcon } from '@/components/waxtree/icons/ArtistIcon';
 import { LabelIcon } from '@/components/waxtree/icons/LabelIcon';
+import { chipLink } from '@/lib/waxtreeUi';
 
 export const RelatedEntities = ({ node, data, isLabel, actions }) => {
   const entries = isLabel
-    ? [data.parentLabel && { ...data.parentLabel, prefix: '↑ ' }, ...(data.sublabels || []).slice(0, 6)].filter(Boolean)
+    ? [data.parentLabel && { ...data.parentLabel, prefix: 'Parent: ' }, ...(data.sublabels || []).slice(0, 6)].filter(Boolean)
     : (data.aliases || []).slice(0, 6);
   if (!entries.length) return null;
 
   return (
-    <div className="mb-[18px] flex flex-wrap gap-1.5">
+    <div className="mb-5 flex flex-wrap gap-1.5">
       {entries.map(entry => (
         <button
           key={`${entry.type}-${entry.id}`}
           type="button"
           onClick={() => actions.addNode(entry.type || (isLabel ? 'label' : 'artist'), entry.id, entry.name, node.id, node.branchId, { background: true })}
-          className="flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground hover:border-primary hover:text-primary"
+          className={chipLink}
         >
-          {entry.type === 'label' || isLabel ? <LabelIcon className="size-3" /> : <ArtistIcon className="size-3" />}{entry.prefix || ''}{entry.name} ›
+          {entry.type === 'label' || isLabel ? <LabelIcon className="size-3.5 text-muted-foreground" /> : <ArtistIcon className="size-3.5 text-muted-foreground" />}{entry.prefix && <span className="text-muted-foreground">{entry.prefix}</span>}{entry.name}
         </button>
       ))}
     </div>

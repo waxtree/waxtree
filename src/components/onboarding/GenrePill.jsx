@@ -1,7 +1,7 @@
 const pillClass = (selected, suggested) => {
   if (selected) return 'border-primary bg-primary text-primary-foreground';
-  if (suggested) return 'border-primary bg-primary/10 text-primary ring-4 ring-primary/15';
-  return 'border-border bg-white text-muted-foreground hover:border-primary hover:text-primary';
+  if (suggested) return 'border-primary/30 bg-accent/40 text-foreground hover:border-primary/60';
+  return 'border-border bg-card text-foreground/80 hover:border-primary/40 hover:text-foreground';
 };
 
 export const GenrePill = ({ label, selected, suggested, onToggle }) => (
@@ -9,9 +9,8 @@ export const GenrePill = ({ label, selected, suggested, onToggle }) => (
     type="button"
     aria-pressed={selected}
     onClick={onToggle}
-    className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition ${pillClass(selected, suggested)}`}
+    className={`rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${pillClass(selected, suggested)}`}
   >
-    {suggested && !selected && <span aria-hidden="true">✦ </span>}
     {label}
   </button>
 );

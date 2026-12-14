@@ -16,10 +16,10 @@ export const Search = ({ state, actions }) => {
 
   return (
     <div data-tour="search" className="group relative min-w-0 shrink grow-[10] basis-0 max-w-[540px]">
-      <div className="flex items-center gap-2 rounded-full border-[1.5px] border-border bg-background px-3.5 py-1.5 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_rgba(94,196,123,.12)]">
+      <div className="flex items-center gap-2.5 rounded-md border border-border bg-background px-2.5 py-1.5 transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_14%,transparent)]">
         <div className="relative shrink-0">
-          <button type="button" onClick={() => setModeMenuOpen(value => !value)} className="flex items-center gap-0.5 rounded-full border border-primary px-2 py-px text-[10px] text-primary">
-            Explore<ChevronDown className="size-2.5" />
+          <button type="button" onClick={() => setModeMenuOpen(value => !value)} aria-label="Search mode" className="flex items-center gap-0.5 rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-muted">
+            Explore<ChevronDown aria-hidden="true" className="size-3" />
           </button>
           {modeMenuOpen && (
             <div className="absolute left-0 top-[calc(100%+4px)] z-[310] min-w-[190px] overflow-hidden rounded-lg border border-border bg-card p-1 shadow-[var(--wt-shadow)]">
@@ -48,7 +48,7 @@ export const Search = ({ state, actions }) => {
       {showResults && (
         <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-[300] max-h-[280px] overflow-y-auto rounded-xl border border-border bg-card shadow-[var(--wt-shadow)]">
           {state.loading && <div className="px-3.5 py-3 text-[13px] italic text-muted-foreground">Searching...</div>}
-          {state.err && <div className="px-3.5 py-3 text-[13px] italic text-accent">{state.err}</div>}
+          {state.err && <div className="px-3.5 py-3 text-[13px] italic text-destructive">{state.err}</div>}
           {!state.loading && state.results.slice(0, 14).map(result => {
             const isBc = result.type === 'bcArtist' || result.type === 'bcLabel';
             const badge = result.type === 'release' ? 'Rel.' : result.type === 'label' || result.type === 'bcLabel' ? 'Label' : 'Art.';

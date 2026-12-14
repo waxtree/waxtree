@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useEffect } from 'react';
 import { BandcampOnlyResults } from '@/components/waxtree/BandcampOnlyResults';
 import { CorrelatedArtistChip } from '@/components/waxtree/CorrelatedArtistChip';
@@ -70,6 +71,18 @@ export const NodeDetails = ({ node, data, isLabel, state, actions, page, setPage
     }, 80);
   }, [actions, groups, node.id, pages, setPage, state.scrollToRelease]);
 
+  // One quiet status line beside the tabs: how many rows the filters leave,
+  // and where the Bandcamp check stands (silence would read the same as
+  // "still loading", "found nothing" and "failed").
+  const bcStatus = {
+    loading: 'Checking Bandcamp…',
+    unresolved: 'No verified Bandcamp page',
+    error: 'Bandcamp check failed',
+  }[bcOnly.status] || (bcOnly.status === 'done' && bcOnly.releases.length === 0 ? 'All of Bandcamp is on Discogs' : '');
+  const bcStatusDetail = bcOnly.status === 'unresolved' ? "Couldn't verify a Bandcamp page for this name" : bcOnly.status === 'error' ? bcOnly.err || undefined : undefined;
+  const shownCount = !bandcampOnlyView && filtered.length !== (data.tracks || []).length ? `${filtered.length} shown` : '';
+  const catalogStatus = [shownCount, bcStatus].filter(Boolean).join(' · ');
+
   return (
     <>
       {/* The name/image header (Content.jsx) already shows "Artist/Label ·
@@ -85,80 +98,80 @@ export const NodeDetails = ({ node, data, isLabel, state, actions, page, setPage
           (only a hardcoded DEMO_NODES fallback used it), so there was
           nothing worth preserving from this block. */}
       {!isLabel && data.correlatedArtists?.length > 0 && (
-        <div className="mb-4">
-          <span className="mb-2 block text-[10px] font-bold uppercase text-muted-foreground/70">Related artists</span>
+        <section aria-label="Related artists" className="mb-5">
+          <h2 className="mb-2 text-[13px] font-medium text-muted-foreground">Related artists</h2>
           <div className="flex flex-wrap gap-1.5">{data.correlatedArtists.map(name => <CorrelatedArtistChip key={name} name={name} node={node} actions={actions} />)}</div>
-        </div>
+        </section>
       )}
       <RelatedEntities node={node} data={data} isLabel={isLabel} actions={actions} />
       {data.bio && (
-        <div className="mb-[18px] rounded-[10px] border border-border bg-card p-3.5">
-          <p className={`text-[12.5px] leading-6 text-muted-foreground ${state.bioOpen[node.id] ? '' : 'line-clamp-5'}`}>{data.bio}</p>
-          <button type="button" onClick={() => actions.mutateState(value => { value.bioOpen[node.id] = !value.bioOpen[node.id]; })} className="mt-2 text-xs text-primary">{state.bioOpen[node.id] ? '▲ less' : '▼ read more'}</button>
+        <div className="mb-8 max-w-[68ch]">
+          <p className={`text-sm leading-6 text-foreground/80 ${state.bioOpen[node.id] ? '' : 'line-clamp-4'}`}>{data.bio}</p>
+          <button type="button" onClick={() => actions.mutateState(value => { value.bioOpen[node.id] = !value.bioOpen[node.id]; })} className="mt-1.5 rounded-sm text-[13px] font-medium text-primary underline-offset-4 hover:underline">{state.bioOpen[node.id] ? 'Show less' : 'Read more'}</button>
         </div>
       )}
       {data.tracks?.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
+            <div role="tablist" aria-label="Catalog" className="-mb-px flex flex-wrap items-end gap-5">
               <button
                 type="button"
+                role="tab"
+                aria-selected={!bandcampOnlyView}
                 onClick={() => actions.mutateState(value => { value.bandcampOnlyView[node.id] = false; })}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[.06em] transition-colors ${!bandcampOnlyView ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-secondary text-muted-foreground hover:border-primary hover:text-primary'}`}
+                className={`border-b-2 pb-2.5 text-sm font-medium transition-colors ${!bandcampOnlyView ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
               >
-                {isLabel ? 'Releases' : 'Tracks'} ({data.trackCount} Discogs, {filtered.length} loaded)
+                {isLabel ? 'Releases' : 'Tracks'} <span className="ml-1 tabular-nums text-muted-foreground">{data.trackCount}</span>
               </button>
               {bcOnly.status === 'done' && bcOnly.releases.length > 0 && (
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={bandcampOnlyView}
                   onClick={() => actions.mutateState(value => { value.bandcampOnlyView[node.id] = true; })}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[.06em] transition-colors ${bandcampOnlyView ? 'border-[#1DA0C3] bg-[rgba(29,160,195,.12)] text-[#1DA0C3]' : 'border-[rgba(29,160,195,.5)] text-[#1DA0C3] hover:bg-[rgba(29,160,195,.12)]'}`}
+                  className={`border-b-2 pb-2.5 text-sm font-medium transition-colors ${bandcampOnlyView ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
                 >
-                  Only on Bandcamp ({bcOnly.releases.length})
+                  Only on Bandcamp <span className="ml-1 tabular-nums text-muted-foreground">{bcOnly.releases.length}</span>
                 </button>
               )}
-              {/* Visible even when there's nothing to show — silence here reads
-                  identically to "still loading," "checked, found nothing," and
-                  "the check itself failed," which made a real failure look
-                  indistinguishable from a genuine zero result. */}
-              {bcOnly.status === 'loading' && (
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground/70">Checking Bandcamp…</span>
-              )}
-              {bcOnly.status === 'unresolved' && (
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground/70" title="Couldn't verify a Bandcamp page for this name">Bandcamp: no verified page</span>
-              )}
-              {bcOnly.status === 'error' && (
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground/70" title={bcOnly.err || ''}>Bandcamp check failed</span>
-              )}
-              {bcOnly.status === 'done' && bcOnly.releases.length === 0 && (
-                <span className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground/70">Bandcamp: fully covered on Discogs</span>
+            </div>
+            <div className="flex items-center gap-4 pb-2">
+              {catalogStatus && <span className="text-xs text-muted-foreground" title={bcStatusDetail}>{catalogStatus}</span>}
+              {!bandcampOnlyView && (
+                <button
+                  type="button"
+                  aria-expanded={!!state.filterOpen}
+                  onClick={() => actions.mutateState(value => { value.filterOpen = !value.filterOpen; })}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium transition-colors ${state.filterOpen || hasFilter ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}
+                >
+                  <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+                  Filter
+                  {hasFilter && <span aria-label="active" className="size-1.5 rounded-full bg-primary" />}
+                </button>
               )}
             </div>
-            {!bandcampOnlyView && (
-              <button type="button" onClick={() => actions.mutateState(value => { value.filterOpen = !value.filterOpen; })} className={`rounded-full border px-3 py-1 text-xs ${state.filterOpen || hasFilter ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>⚙ Filter{hasFilter ? ' •' : ''}</button>
-            )}
           </div>
           {bandcampOnlyView ? (
             <BandcampOnlyResults node={node} isLabel={isLabel} state={state} actions={actions} />
           ) : (
             <>
               {state.filterOpen && <Filters state={state} genres={genres} resultCount={filtered.length} actions={actions} onResetPage={() => setPage(0)} />}
-              <div className="mt-3 flex flex-col gap-[6px]">
-                {visibleGroups.length ? visibleGroups.map(group => <ReleaseCard key={group.key} group={group} node={node} isLabel={isLabel} state={state} actions={actions} />) : <div className="py-8 text-center text-xs text-muted-foreground/70">No tracks match the filters.</div>}
+              <div className="divide-y divide-border">
+                {visibleGroups.length ? visibleGroups.map(group => <ReleaseCard key={group.key} group={group} node={node} isLabel={isLabel} state={state} actions={actions} />) : <p className="py-10 text-center text-sm text-muted-foreground">Nothing matches these filters.</p>}
               </div>
               {totalPages > 1 && (
-                <div className="mt-5 flex items-center justify-center gap-3">
-                  <button type="button" disabled={safePage === 0} onClick={() => setPage(value => value - 1)} className={`${buttonSecondary} disabled:opacity-30`}>← Prev</button>
-                  <span className="text-xs text-muted-foreground">Page {safePage + 1} / {totalPages}</span>
-                  <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPage(value => value + 1)} className={`${buttonSecondary} disabled:opacity-30`}>Next →</button>
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  <button type="button" disabled={safePage === 0} onClick={() => setPage(value => value - 1)} className={buttonSecondary}><ChevronLeft aria-hidden="true" className="size-3.5" />Previous</button>
+                  <span className="text-[13px] tabular-nums text-muted-foreground">Page {safePage + 1} of {totalPages}</span>
+                  <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPage(value => value + 1)} className={buttonSecondary}>Next<ChevronRight aria-hidden="true" className="size-3.5" /></button>
                 </div>
               )}
             </>
           )}
         </>
       )}
-      <ReleaseSection title="IN YOUR COLLECTION" groups={ownedGroups} node={node} isLabel={isLabel} state={state} actions={actions} />
-      <ReleaseSection title="ALREADY LISTENED" groups={listenedGroups} node={node} isLabel={isLabel} state={state} actions={actions} />
+      <ReleaseSection title="In your collection" groups={ownedGroups} node={node} isLabel={isLabel} state={state} actions={actions} />
+      <ReleaseSection title="Already listened" groups={listenedGroups} node={node} isLabel={isLabel} state={state} actions={actions} />
     </>
   );
 };

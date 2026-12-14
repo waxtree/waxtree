@@ -8,30 +8,30 @@ const SKELETON_TILES = 6;
 export const DashboardRow = ({ row, first, openId, onOpen, onRetry, state, actions }) => {
   const openItem = row.items.find(item => item.id === openId);
   return (
-    <section aria-label={row.title} data-tour={first ? 'dashboard-row' : undefined} className="mb-8">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h2 className="text-[17px] font-bold">{row.title}</h2>
-        <p className="min-w-0 truncate text-xs text-muted-foreground">{row.subtitle}</p>
+    <section aria-label={row.title} data-tour={first ? 'dashboard-row' : undefined} className="mb-10">
+      <div className="mb-4">
+        <h2 className="font-heading text-xl font-bold leading-tight">{row.title}</h2>
+        <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{row.subtitle}</p>
       </div>
       {row.status === 'loading' && (
-        <div className="flex gap-3 overflow-hidden" aria-busy="true">
+        <div className="flex gap-4 overflow-hidden" aria-busy="true">
           {Array.from({ length: SKELETON_TILES }, (_, index) => (
-            <div key={index} className="w-[148px] shrink-0 max-sm:w-[132px]">
-              <div className="aspect-square animate-pulse rounded-[10px] bg-secondary" />
-              <div className="mt-2 h-3 w-4/5 animate-pulse rounded bg-secondary" />
-              <div className="mt-1.5 h-2.5 w-3/5 animate-pulse rounded bg-secondary" />
+            <div key={index} className="w-40 shrink-0 max-sm:w-36">
+              <div className="aspect-square animate-pulse rounded-[3px] bg-secondary" />
+              <div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded-sm bg-secondary" />
+              <div className="mt-1.5 h-3 w-3/5 animate-pulse rounded-sm bg-secondary" />
             </div>
           ))}
         </div>
       )}
       {row.status === 'error' && (
-        <p className="flex items-center gap-3 text-xs text-muted-foreground">
+        <p className="flex items-center gap-3 text-[13px] text-muted-foreground">
           Discogs didn&apos;t respond for this one.
-          <button type="button" onClick={onRetry} className="font-semibold text-primary hover:underline">Try again</button>
+          <button type="button" onClick={onRetry} className="rounded-sm font-medium text-primary underline-offset-4 hover:underline">Try again</button>
         </p>
       )}
       {row.status === 'ready' && (
-        <div className={`-mx-1 flex snap-x gap-3 px-1 pb-3 ${hScrollThin}`}>
+        <div className={`-mx-2 flex snap-x gap-4 px-2 pb-3 pt-1 ${hScrollThin}`}>
           {row.items.map(item => (
             <ReleaseTile key={item.id} item={item} active={item.id === openId} listened={state.alreadyListened.includes(`gy-${item.id}`)} onClick={() => onOpen(item.id === openId ? null : item.id)} />
           ))}

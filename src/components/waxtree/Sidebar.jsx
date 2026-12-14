@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Lock, Pin, Plus, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { SidebarNode } from '@/components/waxtree/SidebarNode';
 import { Button } from '@/components/ui/button';
@@ -38,15 +38,15 @@ export const Sidebar = ({ state, actions, open, mobileOpen, onCloseMobile }) => 
       {/* Backdrop only exists in the DOM while the mobile drawer is open —
           zero desktop footprint (mobileOpen is always false there). */}
       {mobileOpen && <div className="fixed inset-0 z-40 bg-black/50 sm:hidden" onClick={onCloseMobile} />}
-      <aside data-tour="sidebar" className={`flex min-h-0 flex-col overflow-hidden border-r border-border bg-card sm:transition-[visibility] sm:duration-300 ${open ? '' : 'sm:invisible sm:border-r-0'} max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50 max-sm:w-[82vw] max-sm:max-w-[300px] max-sm:shadow-2xl max-sm:transition-transform max-sm:duration-200 ${mobileOpen ? 'max-sm:translate-x-0' : 'max-sm:-translate-x-full'}`}>
+      <aside data-tour="sidebar" className={`flex min-h-0 flex-col overflow-hidden border-r border-border bg-sidebar sm:transition-[visibility] sm:duration-300 ${open ? '' : 'sm:invisible sm:border-r-0'} max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50 max-sm:w-[82vw] max-sm:max-w-[300px] max-sm:shadow-2xl max-sm:transition-transform max-sm:duration-200 ${mobileOpen ? 'max-sm:translate-x-0' : 'max-sm:-translate-x-full'}`}>
         {/* Fixed-width inner column: while the grid track slides open or shut the
             contents stay put and are revealed/clipped instead of reflowing. */}
         <div className="flex min-h-0 w-[var(--wt-sidebar-w)] flex-1 flex-col max-[900px]:w-[210px] max-sm:w-auto">
           <div className="hidden shrink-0 items-center justify-between border-b border-border px-3 py-2.5 max-sm:flex">
-            <span className="text-xs font-bold uppercase tracking-[.06em] text-muted-foreground">Branches</span>
-            <button type="button" onClick={onCloseMobile} className="text-muted-foreground hover:text-foreground"><X className="size-4" /></button>
+            <span className="text-[13px] font-medium">Branches</span>
+            <button type="button" aria-label="Close branches" onClick={onCloseMobile} className="text-muted-foreground hover:text-foreground"><X className="size-4" /></button>
           </div>
-          <div className={`flex shrink-0 items-end gap-0.5 border-b border-border px-2 pt-2 ${hScrollThin}`}>
+          <div role="tablist" aria-label="Branches" className={`flex shrink-0 items-end gap-0.5 border-b border-border px-2 pt-2.5 ${hScrollThin}`}>
             {state.branches.map(item => (
               <div
                 key={item.id}
@@ -64,31 +64,37 @@ export const Sidebar = ({ state, actions, open, mobileOpen, onCloseMobile }) => 
                     actions.moveNodeToBranch(event.dataTransfer.getData('text/plain'), item.id);
                   }
                 }}
-                className={`relative -bottom-px flex shrink-0 cursor-pointer items-center gap-1 rounded-t-lg border border-b-0 px-2 py-1.5 text-[10px] font-bold uppercase tracking-[.06em] ${state.activeBranchId === item.id ? 'border-border bg-card text-primary' : 'border-border bg-secondary text-muted-foreground'}`}
+                role="tab"
+                aria-selected={state.activeBranchId === item.id}
+                title="Double-click to rename"
+                className={`relative -bottom-px flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border border-b-0 px-2.5 py-1.5 text-[13px] transition-colors ${state.activeBranchId === item.id ? 'border-border bg-card font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
               >
-                <span className="max-w-20 truncate">{item.name}</span>
+                <span className="max-w-28 truncate">{item.name}</span>
                 {state.branches.length > 1 && (
-                  <button type="button" onClick={event => { event.stopPropagation(); if (confirm(`Delete "${item.name}"?`)) actions.removeBranch(item.id); }} className="text-muted-foreground/70 hover:text-destructive">×</button>
+                  <button type="button" aria-label={`Delete branch ${item.name}`} onClick={event => { event.stopPropagation(); if (confirm(`Delete "${item.name}"?`)) actions.removeBranch(item.id); }} className="text-muted-foreground hover:text-destructive"><X aria-hidden="true" className="size-3" /></button>
                 )}
               </div>
             ))}
             {!state.isPremium && state.branches.length >= actions.freeWoodLimit
-              ? <button type="button" title="Feature soon unlocked" onClick={() => actions.mutateState(value => { value.premiumModal = 'branches'; })} className="px-2 py-1 text-[10px] font-bold text-muted-foreground/70">Branch {actions.freeWoodLimit + 1} 🔒</button>
-              : <button type="button" onClick={actions.addBranch} className="px-2 py-1 text-base text-muted-foreground/70 hover:text-primary">+</button>}
+              ? <button type="button" title="Feature soon unlocked" onClick={() => actions.mutateState(value => { value.premiumModal = 'branches'; })} className="inline-flex items-center gap-1 px-2 py-1.5 text-[13px] text-muted-foreground"><Lock aria-hidden="true" className="size-3" />Branch {actions.freeWoodLimit + 1}</button>
+              : <button type="button" aria-label="New branch" title="New branch" onClick={actions.addBranch} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"><Plus aria-hidden="true" className="size-4" /></button>}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-border p-2">
+          <div className="flex shrink-0 items-center gap-2 px-3 py-2">
             <button
               type="button"
+              aria-pressed={state.sbPinFirst}
               onClick={() => actions.mutateState(value => { value.sbPinFirst = !value.sbPinFirst; })}
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${state.sbPinFirst ? 'border-primary text-primary' : 'border-border text-muted-foreground/70'}`}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium transition-colors ${state.sbPinFirst ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground'}`}
             >
+              <Pin aria-hidden="true" className="size-3" />
               Pinned first
             </button>
             <select
+              aria-label="Filter by tag"
               value={state.sbFilterTag}
               disabled={!allTags.length}
               onChange={event => actions.mutateState(value => { value.sbFilterTag = event.target.value; })}
-              className="min-w-0 flex-1 appearance-none rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] outline-none"
+              className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1 text-xs outline-none disabled:opacity-50"
             >
               <option value="">All tags</option>
               {allTags.map(tag => <option key={tag} value={tag}>#{tag}</option>)}
@@ -96,17 +102,17 @@ export const Sidebar = ({ state, actions, open, mobileOpen, onCloseMobile }) => 
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-2">
             {!branchNodes.length ? (
-              <div className="p-4 text-center text-xs leading-5 text-muted-foreground/70">Empty branch — search for an artist or label to start</div>
+              <p className="px-4 py-6 text-center text-[13px] leading-5 text-muted-foreground">This branch is empty. Search an artist or a label to plant the first name.</p>
             ) : state.sbFilterTag ? (
               (state.isPremium ? filtered : filtered.slice(0, actions.freeNodeLimit)).map(node => <SidebarNode key={node.id} node={node} depth={0} state={state} actions={actions} />)
             ) : renderNodes()}
             {!state.isPremium && branchNodes.length > actions.freeNodeLimit && (
               <Button
                 variant="secondary"
-                className="mx-2 mt-2 h-auto w-[calc(100%-16px)] gap-2 py-2 text-[11px] font-normal text-muted-foreground"
+                className="mx-2 mt-2 h-auto w-[calc(100%-16px)] gap-1.5 py-2 text-xs font-normal text-muted-foreground"
                 onClick={() => actions.mutateState(value => { value.premiumModal = 'nodes'; })}
               >
-                🔒 {branchNodes.length - actions.freeNodeLimit} more <span className="rounded bg-primary/15 px-1.5 text-[9px] font-bold text-primary">SOON</span>
+                <Lock aria-hidden="true" className="size-3" />{branchNodes.length - actions.freeNodeLimit} more, coming soon
               </Button>
             )}
           </div>

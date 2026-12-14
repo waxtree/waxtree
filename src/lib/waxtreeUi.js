@@ -1,14 +1,20 @@
 // Shared className strings for the handful of places a full shadcn <Button>
 // doesn't fit (dense inline controls, modal-internal actions) but still use
 // shadcn's own color tokens for consistency with the rest of the app.
-export const buttonSecondary = 'rounded-full border border-border px-3.5 py-1.5 text-xs text-muted-foreground transition hover:border-primary hover:text-primary';
-export const buttonPrimary = 'rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90';
-export const modalInput = 'w-full rounded-[10px] border-[1.5px] border-border bg-secondary px-3 py-2 text-[13px] outline-none focus:border-primary';
+export const buttonSecondary = 'inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40';
+export const buttonPrimary = 'inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 py-1.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-40';
+// Digging view controls (redesign, Dec 2026). chipLink: a name you can open
+// (related artists, aliases, sublabels). textLinkBase: a plain outbound link
+// with no box at all; add the colour at the call site (textLink = muted).
+export const chipLink = 'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[13px] text-foreground transition-colors hover:border-primary/40 hover:bg-secondary disabled:opacity-50';
+export const textLinkBase = 'inline-flex items-center gap-0.5 rounded-sm text-[13px] underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-50';
+export const textLink = `${textLinkBase} text-muted-foreground`;
+export const modalInput = 'w-full rounded-md border border-border bg-card px-3 py-2 text-[13px] outline-none focus:border-primary';
 
 // Re-points the shadcn tokens at the light brand palette for everything
-// inside, whatever theme the app is in — the onboarding is always a white,
-// brand-green screen, so its text/borders/inputs must not flip with .dark.
-export const lightScope = '[--background:#FFFFFF] [--foreground:#1B2D22] [--card:#FFFFFF] [--card-foreground:#1B2D22] [--primary:#3DAE79] [--primary-foreground:#FFFFFF] [--secondary:#EAF2EC] [--secondary-foreground:#1B2D22] [--muted:#D4E8D8] [--muted-foreground:#3D6B4E] [--accent:#5EC47B] [--border:#C0D9C7] [--input:#FFFFFF] [--ring:#3DAE79]';
+// inside, whatever theme the app is in — the onboarding is always the light
+// sage-paper screen, so its text/borders/inputs must not flip with .dark.
+export const lightScope = '[--background:#E9F1E5] [--foreground:#12261B] [--card:#F7FAF3] [--card-foreground:#12261B] [--popover:#F7FAF3] [--popover-foreground:#12261B] [--primary:#165E40] [--primary-foreground:#F4FBEA] [--secondary:#E2EADC] [--secondary-foreground:#12261B] [--muted:#DCE5D5] [--muted-foreground:#48594C] [--accent:#B1F678] [--accent-foreground:#0F4D33] [--border:#CCD8C6] [--input:#F7FAF3] [--ring:#165E40] [--sidebar:#E4ECDF]';
 
 // Horizontal-only, thin-scrollbar tab strip — shared by Sidebar's branch
 // tabs and PlaylistsModal's playlist tabs. overflow-y-hidden isn't just

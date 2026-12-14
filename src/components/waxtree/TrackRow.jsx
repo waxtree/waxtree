@@ -1,4 +1,4 @@
-import { ChevronDown, Headphones, Heart, Play, Tag } from 'lucide-react';
+import { Headphones, Heart, MoreHorizontal, Play, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
 import { useAudioPreviewSource } from '@/lib/useAudioPreviewSource';
@@ -28,66 +28,74 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
     ? track.label.split(',').map(value => value.trim()).filter(value => value && actions.normalizeStr(value) !== actions.normalizeStr(primaryArtist))
     : [];
 
+  // Small markers in words, not boxed uppercase badges: what you own, what
+  // you want, what you've heard. Each keeps one quiet colour of its own.
+  const markers = [
+    owned && { key: 'owned', text: 'In your library', className: 'text-primary' },
+    actions.inDiscogsCollection(track) && { key: 'collection', text: 'In collection', className: 'text-[#8A5A12] dark:text-[#E2B064]' },
+    actions.inDiscogsWantlist(track) && { key: 'wantlist', text: 'Wantlist', className: 'text-[#2F4F6E] dark:text-[#9DB8D6]' },
+    state.listens[track.id]?.badged && { key: 'heard', text: 'Heard', className: 'text-muted-foreground' },
+  ].filter(Boolean);
+  const iconButton = 'flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-card focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+
   return (
-    <div data-tour="track-actions" className="relative flex min-w-0 items-center gap-[6px]">
-      {/* One Play button per row. It plays the best available source
-          (Deezer preview → Discogs/YouTube video → store preview); the
-          icon is a headphone when that turns out to be a short audio
-          preview, a triangle for a full video or the "search YouTube"
-          fallback. Explicit border on both states — the "off" state
-          (text-muted-foreground on the same bg as every other state)
-          reads as visually absent otherwise, since only the icon fill
-          ever carried on/off here. */}
+    <li data-tour="track-actions" className="group/track relative flex min-w-0 items-center gap-2.5 rounded-md py-1 pl-1 pr-0.5 transition-colors hover:bg-secondary/70">
+      {/* One Play button per row: it plays the best available source
+          (Deezer preview, then Discogs/YouTube video, then store preview).
+          Headphones when that is a short audio preview, a triangle for a
+          full video or the "search YouTube" fallback. */}
       <button
         type="button"
         onClick={playBest}
+        aria-label={`${audioPreview ? 'Play preview of' : (resolvedVideo || discogsVideo) ? 'Play' : 'Search YouTube for'} ${track.title}`}
         title={audioPreview ? 'Play preview' : (resolvedVideo || discogsVideo) ? 'Play' : 'Search on YouTube'}
-        className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border bg-background transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground ${hasPlayable ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}
+        className={`flex size-7 shrink-0 items-center justify-center rounded-full transition-colors ${hasPlayable ? 'bg-primary text-primary-foreground hover:bg-primary/85' : 'bg-card text-muted-foreground ring-1 ring-border hover:text-foreground'}`}
       >
-        {audioPreview ? <Headphones className="size-3" /> : <Play className="size-2.5 fill-current" />}
+        {audioPreview ? <Headphones aria-hidden="true" className="size-3.5" /> : <Play aria-hidden="true" className="ml-px size-3 fill-current" />}
       </button>
-      <span className="min-w-0 flex-[0_1_auto] truncate text-[12.5px] font-medium">{track.title}</span>
-      {featuring.length > 0 && <span className="max-w-28 shrink-0 truncate text-[11px] italic text-muted-foreground/70">with {featuring.join(', ')}</span>}
-      {track.duration && <span className="min-w-[26px] shrink-0 text-right text-[11px] text-muted-foreground/70">{track.duration}</span>}
-      <button type="button" title="Like" data-tour="track-like" onClick={() => actions.toggleLike(track.id)} className={`flex shrink-0 items-center justify-center transition hover:scale-[1.15] ${liked ? 'text-primary' : 'text-muted-foreground/70'}`}>
-        <Heart className={`size-3.5 ${liked ? 'fill-current' : ''}`} />
-      </button>
-      <div ref={playlistRef} className="relative flex shrink-0 items-center">
-        <button type="button" title="Add to playlist" data-tour="track-save" onClick={() => setPlaylistOpen(!playlistOpen)} className={`flex items-center justify-center transition hover:scale-[1.1] ${queued ? 'text-primary' : 'text-muted-foreground/70'}`}>
-          <Tag className="size-3.5" />
+      <span className="min-w-0 truncate text-sm">
+        {track.title}
+        {featuring.length > 0 && <span className="text-muted-foreground"> with {featuring.join(', ')}</span>}
+      </span>
+      {markers.map(marker => <span key={marker.key} className={`shrink-0 whitespace-nowrap text-xs font-medium ${marker.className}`}>{marker.text}</span>)}
+      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        {track.bpm && <span className="mr-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{track.bpm} bpm</span>}
+        {track.duration && <span className="mr-1.5 min-w-[2.25rem] text-right text-[13px] tabular-nums text-muted-foreground">{track.duration}</span>}
+        <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} title="Like" data-tour="track-like" onClick={() => actions.toggleLike(track.id)} className={`${iconButton} ${liked ? 'text-primary' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover/track:opacity-100'}`}>
+          <Heart aria-hidden="true" className={`size-3.5 ${liked ? 'fill-current' : ''}`} />
         </button>
-        {playlistOpen && <PlaylistDrop track={trackWithArtist} node={node} state={state} actions={actions} onClose={() => setPlaylistOpen(false)} />}
-      </div>
-      {!resolvedVideo && !discogsVideo && (
-        <div ref={helpRef} className="relative shrink-0">
-          <button type="button" title="No video found" onClick={() => setHelpOpen(value => !value)} className="flex shrink-0 items-center rounded-[5px] border border-border px-[5px] py-px text-muted-foreground/70 transition-colors hover:border-primary hover:text-primary">
-            <ChevronDown className="size-3" />
+        <span ref={playlistRef} className="relative flex shrink-0 items-center">
+          <button type="button" aria-label="Add to playlist" aria-expanded={playlistOpen} title="Add to playlist" data-tour="track-save" onClick={() => setPlaylistOpen(!playlistOpen)} className={`${iconButton} ${queued || playlistOpen ? 'text-primary' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover/track:opacity-100'}`}>
+            <Tag aria-hidden="true" className="size-3.5" />
           </button>
-          {helpOpen && (
-            <div className="absolute right-0 top-full z-50 min-w-[180px] overflow-hidden rounded-[10px] border border-border bg-card shadow-[var(--wt-shadow)]">
-              <button type="button" onClick={() => { actions.mutateState(value => { value.listens[track.id] = { badged: true }; }); setHelpOpen(false); }} className="block w-full px-3 py-2 text-left hover:bg-muted">✓ Mark as Listened</button>
-              <button
-                type="button"
-                onClick={() => {
-                  const input = prompt(`Paste the YouTube link for "${track.title}":`, '');
-                  const id = actions.parseYoutubeUrlInput(input);
-                  if (!id) { if (input) alert("That doesn't look like a valid YouTube link."); return; }
-                  actions.submitYoutubeLink(track.id, id);
-                  setHelpOpen(false);
-                }}
-                className="block w-full px-3 py-2 text-left hover:bg-muted"
-              >
-                Help us with the link
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {owned && <span className="shrink-0 whitespace-nowrap rounded border border-[rgba(155,107,255,.35)] bg-[rgba(155,107,255,.12)] px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-[#9B6BFF]">In your digital library</span>}
-      {actions.inDiscogsCollection(track) && <span className="shrink-0 whitespace-nowrap rounded border border-[rgba(232,160,74,.35)] bg-[rgba(232,160,74,.12)] px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-[#E8A04A]">In collection</span>}
-      {actions.inDiscogsWantlist(track) && <span className="shrink-0 whitespace-nowrap rounded border border-[rgba(74,138,255,.3)] bg-[rgba(74,138,255,.12)] px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-[#4A8AFF]">On Discogs' Wantlist</span>}
-      {state.listens[track.id]?.badged && <span className="shrink-0 rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-primary">✓ listened</span>}
-      {track.bpm && <span className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground/70">{track.bpm} BPM</span>}
-    </div>
+          {playlistOpen && <PlaylistDrop track={trackWithArtist} node={node} state={state} actions={actions} onClose={() => setPlaylistOpen(false)} />}
+        </span>
+        {!resolvedVideo && !discogsVideo && (
+          <span ref={helpRef} className="relative shrink-0">
+            <button type="button" aria-label="No video found: more options" aria-expanded={helpOpen} title="No video found" onClick={() => setHelpOpen(value => !value)} className={`${iconButton} ${helpOpen ? 'text-foreground' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover/track:opacity-100'}`}>
+              <MoreHorizontal aria-hidden="true" className="size-4" />
+            </button>
+            {helpOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1 min-w-[200px] overflow-hidden rounded-md border border-border bg-popover p-1 text-[13px] shadow-[var(--wt-shadow)]">
+                <button type="button" onClick={() => { actions.mutateState(value => { value.listens[track.id] = { badged: true }; }); setHelpOpen(false); }} className="block w-full rounded-sm px-2.5 py-2 text-left hover:bg-secondary">Mark as heard</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const input = prompt(`Paste the YouTube link for "${track.title}":`, '');
+                    const id = actions.parseYoutubeUrlInput(input);
+                    if (!id) { if (input) alert("That doesn't look like a valid YouTube link."); return; }
+                    actions.submitYoutubeLink(track.id, id);
+                    setHelpOpen(false);
+                  }}
+                  className="block w-full rounded-sm px-2.5 py-2 text-left hover:bg-secondary"
+                >
+                  Add a YouTube link
+                </button>
+              </div>
+            )}
+          </span>
+        )}
+      </span>
+    </li>
   );
 };

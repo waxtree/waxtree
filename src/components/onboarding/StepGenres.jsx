@@ -36,19 +36,19 @@ export const StepGenres = ({ state, actions }) => {
     <>
       <StepHeading
         title="Your favourite genres"
-        subtitle={`Pick at least ${MIN_GENRES}. The ones that glow are where your artists and labels lean.`}
+        subtitle={`Pick at least ${MIN_GENRES}. The highlighted ones are where your artists and labels lean.`}
       />
-      {ranked === null && <p className="mb-5 text-xs text-muted-foreground">Reading your picks…</p>}
+      {ranked === null && <p className="mb-6 text-sm text-muted-foreground">Reading your picks…</p>}
       {suggested.length > 0 && (
-        <div className="mb-6">
-          <span className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Suggested for you</span>
-          <div className="flex flex-wrap gap-2">
+        <div className="mb-8">
+          <h2 className="mb-2.5 text-[13px] font-medium text-muted-foreground">Suggested for you</h2>
+          <div className="flex flex-wrap gap-1.5">
             {suggested.map(style => <GenrePill key={style} label={style} suggested selected={selected.includes(style)} onToggle={() => toggle(style)} />)}
           </div>
         </div>
       )}
-      <span className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{suggested.length ? 'All genres & styles' : 'Electronic genres & styles'}</span>
-      <div className="flex flex-wrap gap-2">
+      <h2 className="mb-2.5 text-[13px] font-medium text-muted-foreground">{suggested.length ? 'All genres and styles' : 'Electronic genres and styles'}</h2>
+      <div className="flex flex-wrap gap-1.5">
         {others.map(style => <GenrePill key={style} label={style} selected={selected.includes(style)} onToggle={() => toggle(style)} />)}
       </div>
     </>

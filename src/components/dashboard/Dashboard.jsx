@@ -24,39 +24,45 @@ export const Dashboard = ({ state, actions }) => {
   const role = ROLE_OPTIONS.find(option => option.value === state.onboarding.role)?.title;
   const hasGenres = state.onboarding.genres.length > 0;
 
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <main className="min-w-0 overflow-y-auto px-7 pb-28 pt-7 max-sm:px-3.5 max-sm:pb-56">
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+    <main className="min-w-0 overflow-y-auto px-8 pb-28 pt-7 max-sm:px-4 max-sm:pb-56">
+      <header className="mb-9 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[26px] font-bold leading-tight max-sm:text-xl">Today&apos;s digs</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">{role ? `${role} · ` : ''}digging {FREQUENCY_PHRASE[profile.frequency]} — {depthBlurb(profile.depth)}</p>
+          <p className="text-[13px] text-muted-foreground">{today}</p>
+          <h1 className="mt-0.5 font-heading text-[34px] font-bold leading-[1.1] max-sm:text-2xl">Today&apos;s digs</h1>
+          <p className="mt-2 max-w-[70ch] text-sm leading-6 text-muted-foreground">
+            {role ? <><span className="font-medium text-foreground">{role}</span>, digging</> : 'Digging'} {FREQUENCY_PHRASE[profile.frequency]}. {depthBlurb(profile.depth)}
+          </p>
         </div>
         {hasGenres && (
-          <button type="button" onClick={shuffle} disabled={loading} className={`${buttonSecondary} inline-flex items-center gap-1.5 disabled:opacity-40`}>
-            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} /> Shuffle
+          <button type="button" onClick={shuffle} disabled={loading} className={buttonSecondary}>
+            <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} /> Shuffle
           </button>
         )}
-      </div>
+      </header>
       {!hasGenres && (
-        <div className="flex flex-col items-center gap-3 px-7 py-16 text-center">
-          <div className="text-4xl opacity-40">🌿</div>
-          <strong>Nothing to suggest yet</strong>
-          <p className="max-w-sm text-xs text-muted-foreground">Pick a few genres in your taste profile and this page fills with records to dig.</p>
-          <button type="button" className={buttonSecondary} onClick={actions.restartOnboarding}>Edit taste profile</button>
+        <div className="flex flex-col items-center px-8 py-16 text-center">
+          <img src="/auth/kit/leaf-new.png" alt="" className="h-14 w-auto opacity-80" />
+          <h2 className="mt-4 font-heading text-xl font-bold">Nothing to suggest yet</h2>
+          <p className="mt-2 max-w-[40ch] text-sm leading-6 text-muted-foreground">Pick a few genres in your taste profile and this page fills with records to dig.</p>
+          <button type="button" className={`${buttonSecondary} mt-4`} onClick={actions.restartOnboarding}>Edit taste profile</button>
         </div>
       )}
       {hasGenres && building && <p className="py-12 text-center text-sm text-muted-foreground">Building today&apos;s page…</p>}
       {empty && (
-        <div className="flex flex-col items-center gap-2 px-7 py-12 text-center">
-          <strong>Nothing new to suggest right now</strong>
-          <p className="max-w-sm text-xs text-muted-foreground">Everything found this time is already in your collection, already listened, or too close to your favourites. Shuffle digs somewhere else.</p>
+        <div className="flex flex-col items-center px-8 py-14 text-center">
+          <h2 className="font-heading text-xl font-bold">Nothing new to suggest right now</h2>
+          <p className="mt-2 max-w-[48ch] text-sm leading-6 text-muted-foreground">Everything found this time is already in your collection, already heard, or too close to your favourites. Shuffle digs somewhere else.</p>
         </div>
       )}
       {allFailed && (
-        <div className="flex flex-col items-center gap-3 px-7 py-12 text-center">
-          <div className="text-4xl">🌱</div>
-          <strong>Discogs didn&apos;t respond — try again in a moment.</strong>
-          <button type="button" className={buttonSecondary} onClick={retry}>Try again</button>
+        <div className="flex flex-col items-center px-8 py-14 text-center">
+          <img src="/auth/kit/leaf-new.png" alt="" className="h-12 w-auto opacity-70" />
+          <h2 className="mt-4 font-heading text-xl font-bold">Discogs didn&apos;t respond</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Give it a moment and try again.</p>
+          <button type="button" className={`${buttonSecondary} mt-4`} onClick={retry}>Try again</button>
         </div>
       )}
       {!allFailed && rows.map((row, rowIndex) => (

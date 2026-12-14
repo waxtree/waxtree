@@ -1,5 +1,4 @@
-import { Menu, Moon, Sun, Tag, User } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Menu, Moon, Sprout, Sun, Tag, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Search } from '@/components/waxtree/Search';
 import { ViewSwitch } from '@/components/waxtree/ViewSwitch';
@@ -15,12 +14,13 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
   const avatar = actions.getAvatarUrl();
 
   return (
-    <header className="flex h-[50px] shrink-0 items-center gap-3.5 border-b border-border bg-card px-[18px] max-sm:gap-2 max-sm:px-2.5">
-      <Button variant="outline" size="icon" title="Branches" className="hidden h-auto shrink-0 rounded-full p-1.5 text-muted-foreground max-sm:flex" onClick={onMenuClick}>
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-border bg-sidebar px-5 max-sm:gap-2 max-sm:px-2.5">
+      <Button variant="outline" size="icon" title="Branches" aria-label="Branches" className="hidden h-auto shrink-0 rounded-md p-1.5 text-muted-foreground max-sm:flex" onClick={onMenuClick}>
         <Menu className="size-4" />
       </Button>
-      {/* The logo is the Home button: it brings back the dashboard, which
-          stays underneath the digging workspace the whole time. */}
+      {/* The wordmark is the Home button: it brings back the dashboard, which
+          stays underneath the digging workspace the whole time. Wordmark
+          only, like the auth screens: the round mark lives on as favicon. */}
       <button
         type="button"
         data-tour="home"
@@ -28,11 +28,10 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
         title="Home"
         aria-label="WaxTree home"
         aria-current={state.view === 'dashboard' ? 'page' : undefined}
-        className="flex shrink-0 items-center gap-3 rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/50 max-sm:gap-1.5"
+        className="flex shrink-0 items-center gap-1.5 rounded-md outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/50 max-sm:gap-1.5"
       >
-        <img className="h-10 w-10 object-contain max-sm:h-8 max-sm:w-8" src="/logo.svg" alt="" />
-        <span className="text-2xl font-bold text-primary max-sm:hidden">WaxTree</span>
-        <span className="self-end pb-1 text-[13px] font-medium text-muted-foreground/70 max-sm:hidden">Beta</span>
+        <span className="font-heading text-[22px] font-bold leading-none text-primary max-sm:text-lg">Waxtree</span>
+        <span className="self-start rounded-sm bg-accent px-1 py-px text-[11px] font-semibold leading-4 text-accent-foreground max-sm:hidden">beta</span>
       </button>
       <ViewSwitch state={state} actions={actions} />
       {/* Search needs real room to actually be usable — on mobile that
@@ -48,18 +47,18 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
       <Button
         data-tour="playlists"
         variant="outline"
-        className={`h-auto gap-1 rounded-full px-3 py-1 text-xs max-sm:hidden ${playlistCount ? 'border-primary text-primary' : 'text-muted-foreground'}`}
+        className="h-auto gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium max-sm:hidden"
         onClick={() => actions.mutateState(value => { value.playlistsModal = true; })}
       >
-        <Tag className="size-3.5" /> Playlists{playlistCount > 0 && <span className="font-bold">{playlistCount}</span>}
+        <Tag aria-hidden="true" className="size-3.5" /> Playlists{playlistCount > 0 && <span className="tabular-nums text-muted-foreground">{playlistCount}</span>}
       </Button>
-      <Badge asChild className="h-auto cursor-pointer rounded-full border border-primary bg-primary/10 px-3 py-1 text-[11px] text-primary max-sm:hidden">
-        <button type="button" onClick={() => actions.mutateState(value => { value.levelsModal = true; })}>{level.title}</button>
-      </Badge>
+      <button type="button" title="Your digger level" onClick={() => actions.mutateState(value => { value.levelsModal = true; })} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground max-sm:hidden">
+        <Sprout aria-hidden="true" className="size-3.5 text-primary" />{level.title}
+      </button>
       <div className="relative">
-        <Button variant="outline" size="icon" title="Profile" className="h-auto rounded-full p-1.5 text-muted-foreground" onClick={event => { event.stopPropagation(); actions.mutateState(value => { value.profileOpen = !value.profileOpen; }); }}><User className="size-3.5" /></Button>
+        <Button variant="outline" size="icon" title="Profile" aria-label="Profile" className="h-auto rounded-md p-1.5 text-muted-foreground" onClick={event => { event.stopPropagation(); actions.mutateState(value => { value.profileOpen = !value.profileOpen; }); }}><User className="size-3.5" /></Button>
         {state.profileOpen && (
-          <div data-tour="profile-menu" className="absolute right-0 top-[calc(100%+6px)] z-[500] min-w-[185px] overflow-hidden rounded-[14px] border border-border bg-card p-1 shadow-[var(--wt-shadow)]">
+          <div data-tour="profile-menu" className="absolute right-0 top-[calc(100%+6px)] z-[500] min-w-[200px] overflow-hidden rounded-md border border-border bg-popover p-1 shadow-[var(--wt-shadow)]">
             <button
               type="button"
               onClick={() => actions.mutateState(value => { value.profileOpen = false; value.profileModal = true; })}
@@ -93,7 +92,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
           </div>
         )}
       </div>
-      <Button variant="secondary" size="icon" className="rounded-full" onClick={() => actions.setTheme(state.theme === 'dark' ? 'light' : 'dark')}>
+      <Button variant="ghost" size="icon" aria-label={state.theme === 'dark' ? 'Light theme' : 'Dark theme'} className="rounded-md text-muted-foreground" onClick={() => actions.setTheme(state.theme === 'dark' ? 'light' : 'dark')}>
         {state.theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
       </Button>
     </header>

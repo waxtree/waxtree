@@ -1,6 +1,8 @@
+import { Check, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ArtistIcon } from '@/components/waxtree/icons/ArtistIcon';
 import { BandcampNode } from '@/components/waxtree/BandcampNode';
+import { GenreList } from '@/components/waxtree/GenreList';
 import { GenreYearResults } from '@/components/waxtree/GenreYearResults';
 import { LabelIcon } from '@/components/waxtree/icons/LabelIcon';
 import { NodeDetails } from '@/components/waxtree/NodeDetails';
@@ -24,11 +26,11 @@ export const Content = ({ state, actions }) => {
 
   if (!node) {
     return (
-      <main className="flex items-center justify-center overflow-y-auto p-7 text-center text-muted-foreground/70">
-        <div>
-          <div className="text-4xl opacity-30">🌿</div>
-          <div className="mt-3 font-semibold text-muted-foreground">No node selected</div>
-          <p className="mt-2 text-xs">Search for an artist or label and select it from the sidebar</p>
+      <main className="flex items-center justify-center overflow-y-auto p-8 text-center">
+        <div className="max-w-[34ch]">
+          <img src="/auth/kit/leaf-new.png" alt="" className="mx-auto h-16 w-auto opacity-80" />
+          <h2 className="mt-4 font-heading text-xl font-bold">Nothing open yet</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Search an artist or a label, or pick one from your branches on the left. Every name you open grows the tree.</p>
         </div>
       </main>
     );
@@ -38,77 +40,61 @@ export const Content = ({ state, actions }) => {
   const data = node.data;
   const isLabel = node.type === 'label';
   const followed = state.follows.some(item => item.discogs_id === node.discogsId && item.type === node.type);
-  // What this act is actually known for, from its own catalog — not a
-  // Discogs field, computed client-side from the genre/style tag on every
-  // release already loaded for this node. Sits right of "Label/Artist ·
-  // N releases" instead of its own row further down, filling the empty
-  // space that line otherwise leaves before the Follow button.
+  // Genre focus is computed client-side from every loaded release's tags.
   const genreFocus = data ? actions.getGenreFocus(data.tracks) : null;
   const genreFocusPrimary = genreFocus?.slice(0, 2) || [];
   const genreFocusSecondary = genreFocus?.slice(2) || [];
 
   return (
-    <main className="min-w-0 overflow-y-auto px-7 pb-28 pt-7 max-sm:px-3.5 max-sm:pb-56">
+    <main className="min-w-0 overflow-y-auto px-8 pb-28 pt-6 max-sm:px-4 max-sm:pb-56">
       {chain.length > 1 && (
-        <div className="mb-2.5 flex items-center gap-1 text-xs text-muted-foreground">
+        <nav aria-label="Path" className="mb-4 flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
           {chain.map((item, index) => (
             <span key={item.id} className="flex items-center gap-1">
-              {index > 0 && <span className="text-muted-foreground/70">›</span>}
-              <button type="button" onClick={() => actions.selectNode(item.id)} className={index === chain.length - 1 ? 'text-primary' : 'hover:text-foreground'}>{item.name}</button>
+              {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground/60" />}
+              <button
+                type="button"
+                onClick={() => actions.selectNode(item.id)}
+                aria-current={index === chain.length - 1 ? 'page' : undefined}
+                className={`rounded-sm transition-colors ${index === chain.length - 1 ? 'font-medium text-foreground' : 'hover:text-foreground'}`}
+              >
+                {item.name}
+              </button>
             </span>
           ))}
-        </div>
+        </nav>
       )}
-      <div data-tour="node-header" className="mb-5 flex items-center gap-4">
-        {data?.imageUrl ? <img className="size-20 shrink-0 rounded-2xl border border-border object-cover max-sm:size-14" src={data.imageUrl} alt={node.name} /> : <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl border border-border bg-secondary text-muted-foreground max-sm:size-14">{isLabel ? <LabelIcon className="size-8" /> : <ArtistIcon className="size-8" />}</div>}
+      <header data-tour="node-header" className="mb-7 flex items-end gap-5 max-sm:items-start max-sm:gap-3.5">
+        {data?.imageUrl
+          ? <img className="size-24 shrink-0 rounded-md object-cover shadow-[0_6px_18px_-8px_rgba(18,38,27,.45)] ring-1 ring-border max-sm:size-16" src={data.imageUrl} alt={node.name} />
+          : <div className="flex size-24 shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground ring-1 ring-border max-sm:size-16">{isLabel ? <LabelIcon className="size-9" /> : <ArtistIcon className="size-9" />}</div>}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[28px] font-bold leading-tight max-sm:text-xl">{node.name}</h1>
-          {data && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <p className="shrink-0 text-[13px] text-muted-foreground">{isLabel ? 'Label' : 'Artist'} · {data.trackCount} releases</p>
-              {genreFocus && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {/* No raw numbers — two explicit groups instead: the top 2
-                      tags as bigger, solid "main" pills, then a plain-text
-                      "also" separator before the rest as smaller, lighter
-                      ones. Grouping + a word reads unambiguously; a subtle
-                      color/fill difference alone (tried first) turned out
-                      too subtle to tell apart at a glance. */}
-                  <span className="text-[10.5px] font-bold uppercase tracking-[.04em] text-muted-foreground/70">Focus:</span>
-                  {genreFocusPrimary.map(({ genre }) => {
-                    const color = actions.genreColor(genre);
-                    return (
-                      <span key={genre} style={{ backgroundColor: `${color}33`, borderColor: color, color }} className="inline-flex items-center whitespace-nowrap rounded-[10px] border px-2.5 py-1 text-[12.5px] font-bold">
-                        {genre}
-                      </span>
-                    );
-                  })}
-                  {genreFocusSecondary.length > 0 && (
-                    <>
-                      <span className="text-[10.5px] font-medium text-muted-foreground/60">also</span>
-                      {genreFocusSecondary.map(({ genre }) => {
-                        const color = actions.genreColor(genre);
-                        return (
-                          <span key={genre} style={{ backgroundColor: `${color}14`, borderColor: `${color}4d`, color }} className="inline-flex items-center whitespace-nowrap rounded-[10px] border px-2 py-0.5 text-[10.5px] font-semibold opacity-80">
-                            {genre}
-                          </span>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
+          {data && <p className="text-[13px] text-muted-foreground">{isLabel ? 'Label' : 'Artist'} · {data.trackCount} releases</p>}
+          <h1 className="mt-0.5 truncate font-heading text-[34px] font-bold leading-[1.1] max-sm:text-2xl">{node.name}</h1>
+          {genreFocus && (
+            // What this act is known for, from its own loaded catalog: the
+            // top two as the headline, the rest after a plain "also".
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <GenreList genres={genreFocusPrimary.map(({ genre }) => genre)} actions={actions} className="font-medium" />
+              {genreFocusSecondary.length > 0 && (
+                <>
+                  <span className="text-muted-foreground">also</span>
+                  <GenreList genres={genreFocusSecondary.map(({ genre }) => genre)} actions={actions} muted />
+                </>
               )}
-            </div>
+            </p>
           )}
         </div>
         <button
           type="button"
           onClick={() => actions.toggleFollow(node)}
-          className={`shrink-0 rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-semibold ${followed ? 'border-primary/50 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-primary'}`}
+          aria-pressed={followed}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${followed ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border border-border bg-card text-foreground hover:bg-secondary'}`}
         >
-          {followed ? '✓ Following' : '+ Follow'}
+          {followed ? <Check aria-hidden="true" className="size-3.5" /> : <Plus aria-hidden="true" className="size-3.5" />}
+          {followed ? 'Following' : 'Follow'}
         </button>
-      </div>
+      </header>
       {/* An artist/label with a genuinely large catalog (100+ releases) can
           take several minutes on its FIRST ever load — every release needs
           its own Discogs call, deliberately throttled to protect the
@@ -123,9 +109,9 @@ export const Content = ({ state, actions }) => {
           person to open a given prolific act. */}
       {node.loading && <PlantLoader label="Loading… a big catalog can take a few minutes the first time it's opened" />}
       {node.error && (
-        <div className="flex flex-col items-center gap-3 px-7 py-12 text-center">
-          <div className="text-4xl">🌱</div>
-          <strong>{node.error}</strong>
+        <div className="flex flex-col items-center gap-3 px-8 py-14 text-center">
+          <img src="/auth/kit/leaf-new.png" alt="" className="h-12 w-auto opacity-70" />
+          <p className="max-w-[44ch] text-sm font-medium">{node.error}</p>
           <button type="button" className={buttonSecondary} onClick={() => actions.retryNode(node.id)}>Try again</button>
         </div>
       )}
