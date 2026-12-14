@@ -4220,6 +4220,16 @@ const chipName=c=>typeof c==='string'?c:c.name;
 // rr(), so this only flips state.
 function enterDigging(){if(st.view==='digging')return;st.view='digging';st.sidebarOpen=true;}
 function showDashboard(){st.view='dashboard';rr();}
+// The header's "Digging mode" button: straight back to the node you were last
+// on. st.selectedId follows every node you open or work in and is saved with
+// the tree, so it survives a reload; if that node is gone, fall back to the
+// active branch's first node (same rule as removeNode).
+function showDigging(){
+  const n=getNode(st.selectedId)||st.nodes.find(x=>x.branchId===st.activeBranchId)||st.nodes[0];
+  if(!n)return;
+  st.selectedId=n.id;st.activeBranchId=n.branchId;enterDigging();
+  ensureNodeLoaded(n.id);rr();
+}
 function toggleSidebar(){st.sidebarOpen=!st.sidebarOpen;rr();}
 // One dashboard string's worth of Discogs search: a 100-release page reduced to
 // the few fields the ranking and the tiles need. /database/search isn't paced
@@ -7350,6 +7360,6 @@ export const waxTreeActions={
   freeNodeLimit:FREE_NODE_LIMIT,freeWoodLimit:FREE_WOOD_LIMIT,
   exploreStyles:EXPLORE_STYLES,exploreGenreYearMaxCombos:GENRE_YEAR_MAX_COMBOS,
   updateOnboarding,completeOnboarding,restartOnboarding,finishTour,restartTour,sendContactMessage,sendAccessRequest,accessRequestedAt,searchFavoriteCandidates,getRelatedFavorites,resolveFavoriteByName,getGenreSuggestions,
-  showDashboard,toggleSidebar,searchDashboardReleases,probeFavoriteTaste,getArtistCircle,getLabelRoster,
+  showDashboard,showDigging,toggleSidebar,searchDashboardReleases,probeFavoriteTaste,getArtistCircle,getLabelRoster,
   supabase:sb,
 };

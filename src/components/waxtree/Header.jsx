@@ -2,6 +2,7 @@ import { Menu, Moon, Sun, Tag, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Search } from '@/components/waxtree/Search';
+import { ViewSwitch } from '@/components/waxtree/ViewSwitch';
 import { DONATE_URL } from '@/lib/donate';
 import { signOut } from '@/lib/signOut';
 
@@ -31,7 +32,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
       >
         <img className="h-10 w-10 object-contain max-sm:h-8 max-sm:w-8" src="/logo.svg" alt="" />
         <span className="text-2xl font-bold text-primary max-sm:hidden">WaxTree</span>
-        <span className="self-end pb-1 text-[13px] font-medium text-muted-foreground/70 max-sm:hidden">Beta v.1</span>
+        <span className="self-end pb-1 text-[13px] font-medium text-muted-foreground/70 max-sm:hidden">Beta</span>
       </button>
       {/* Search needs real room to actually be usable — on mobile that
           means dropping everything else that isn't essential: the
@@ -42,6 +43,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
           so little room left that its actual text input was invisible —
           only the "Explore" mode pill showed. */}
       <Search state={state} actions={actions} />
+      <ViewSwitch state={state} actions={actions} />
       <div className="flex-1 max-sm:hidden" />
       <Button
         data-tour="playlists"
@@ -70,6 +72,11 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
                 below sm to leave Search room to breathe (see Header's
                 own comment), so it needs a way in from here instead. */}
             <button type="button" onClick={() => actions.mutateState(value => { value.profileOpen = false; value.playlistsModal = true; })} className="hidden w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted max-sm:block">Playlists{playlistCount > 0 && ` (${playlistCount})`}</button>
+            {/* Mobile-only too: the header's Dashboard / Digging mode switch
+                is hidden below sm for the same reason. */}
+            {state.view === 'digging'
+              ? <button type="button" onClick={() => { actions.mutateState(value => { value.profileOpen = false; }); actions.showDashboard(); }} className="hidden w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted max-sm:block">Dashboard</button>
+              : state.nodes.length > 0 && <button type="button" onClick={() => { actions.mutateState(value => { value.profileOpen = false; }); actions.showDigging(); }} className="hidden w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted max-sm:block">Digging mode</button>}
             {[['Libraries', 'librariesModal'], ['Settings', 'settingsModal'], ['Likes', 'likesModal'], ['Follows', 'followsModal'], ['History', 'historyModal']].map(([label, key]) => (
               <button key={key} type="button" onClick={() => actions.mutateState(value => { value.profileOpen = false; value[key] = true; })} className="block w-full rounded-lg px-3.5 py-2 text-left text-[13px] hover:bg-muted">{label}</button>
             ))}

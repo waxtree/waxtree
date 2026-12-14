@@ -59,7 +59,7 @@ export const TOUR_STEPS = [
     id: 'home',
     target: () => '[data-tour="home"]',
     title: 'Home',
-    body: 'This is Home: fresh picks every day, tuned to your taste. Click the WaxTree logo any time to come back here.',
+    body: 'This is Home: fresh picks every day, tuned to your taste. Click Dashboard (or the WaxTree logo) any time to come back here.',
   },
   {
     id: 'dashboard',
