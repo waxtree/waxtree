@@ -37,24 +37,3 @@ export const freeRoomForSessionWrite = () => {
     // Best effort: authentication must not be blocked by cache cleanup.
   }
 };
-
-// Not exported — only passwordStrength() below needs it; nothing else in
-// the app should depend on the raw scale.
-const strengthLevels = [
-  { label: '', barClass: '', textClass: '', width: 'w-0' },
-  { label: 'Weak', barClass: 'bg-[#F47B5E]', textClass: 'text-[#F47B5E]', width: 'w-1/5' },
-  { label: 'Fair', barClass: 'bg-[#F4C15E]', textClass: 'text-[#F4C15E]', width: 'w-2/5' },
-  { label: 'Good', barClass: 'bg-[#90E0AA]', textClass: 'text-[#90E0AA]', width: 'w-3/5' },
-  { label: 'Great', barClass: 'bg-[#5EC47B]', textClass: 'text-[#5EC47B]', width: 'w-4/5' },
-  { label: 'Strong', barClass: 'bg-primary', textClass: 'text-primary', width: 'w-full' },
-];
-
-export const passwordStrength = password => {
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (password.length >= 12) score++;
-  if (/[A-Z]/.test(password)) score++;
-  if (/[0-9]/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-  return password ? strengthLevels[Math.max(1, Math.min(score, 5))] : strengthLevels[0];
-};

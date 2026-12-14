@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react';
-import { Brand } from '@/components/AppChrome';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { FormAlert } from '@/components/auth/FormAlert';
-import { FormField } from '@/components/auth/FormField';
-import { PasswordInput } from '@/components/auth/PasswordInput';
-import { Spinner } from '@/components/auth/Spinner';
+import { AuthField } from '@/components/auth/AuthField';
+import { AuthFormError } from '@/components/auth/AuthFormError';
+import { AuthHeading } from '@/components/auth/AuthHeading';
+import { AuthSubmitButton } from '@/components/auth/AuthSubmitButton';
 import { clearApiCacheIfNearQuota, emailIsValid, freeRoomForSessionWrite } from '@/lib/auth';
+import { authLinkClass } from '@/lib/authUi';
 import { getRedirectTarget } from '@/lib/routes';
 import { supabase } from '@/lib/supabase';
 
-export const LoginForm = () => {
+const signInError = message => {
+  if (message.includes('Invalid login credentials')) return 'Email or password is wrong.';
+  if (message.includes('Email not confirmed')) return 'Confirm your email first — the link is in your inbox.';
+  return message;
+};
+
+// `admin`: the admin deployment's sign-in, which has no password reset.
+export const LoginForm = ({ admin = false }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Sign in — WaxTree';
+    document.title = 'Log in — WaxTree';
     clearApiCacheIfNearQuota();
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) window.location.href = getRedirectTarget();
@@ -30,7 +36,7 @@ export const LoginForm = () => {
     const nextErrors = {};
     const normalizedEmail = email.trim();
     if (!normalizedEmail) nextErrors.email = 'Enter your email';
-    else if (!emailIsValid(normalizedEmail)) nextErrors.email = 'Invalid email';
+    else if (!emailIsValid(normalizedEmail)) nextErrors.email = 'That email doesn’t look right';
     if (!password) nextErrors.password = 'Enter your password';
     setErrors(nextErrors);
     setFormError('');
@@ -41,7 +47,7 @@ export const LoginForm = () => {
     const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) {
       setSubmitting(false);
-      setFormError(error.message.includes('Invalid login credentials') ? 'Incorrect email or password. Try again.' : error.message);
+      setFormError(signInError(error.message));
       return;
     }
 
@@ -63,26 +69,25 @@ export const LoginForm = () => {
 
   return (
     <>
-      <Brand subtitle="Sign in to your account" />
-      <FormAlert>{formError}</FormAlert>
-      <form onSubmit={submit} noValidate>
-        <FormField label="Email" htmlFor="login-email" error={errors.email}>
-          <Input id="login-email" aria-invalid={!!errors.email} value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder="your@email.com" autoComplete="email" />
-        </FormField>
-        <FormField label="Password" htmlFor="login-password" error={errors.password}>
-          <PasswordInput id="login-password" error={errors.password} value={password} onChange={event => setPassword(event.target.value)} placeholder="••••••••" autoComplete="current-password" />
-        </FormField>
-        <div className="-mt-2 mb-5 text-right">
-          <a className="text-xs text-muted-foreground hover:text-primary" href="/forgot-password">Forgot password?</a>
-        </div>
-        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-          {submitting && <Spinner />}
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </Button>
+      <AuthHeading title="Log in" />
+      <form onSubmit={submit} noValidate className="flex w-full flex-col items-center">
+        <AuthField
+          id="login-email" label="Email" className="mt-[30px]"
+          type="email" autoComplete="email" required placeholder="you@crate.fm"
+          value={email} onChange={event => { setEmail(event.target.value); setErrors(current => ({ ...current, email: '' })); }}
+          invalid={!!errors.email} message={errors.email}
+        />
+        <AuthField
+          id="login-password" label="Password" className="mt-5"
+          autoComplete="current-password" required placeholder="Your password"
+          value={password} onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: '' })); }}
+          reveal={{ shown: showPassword, onToggle: () => setShowPassword(shown => !shown) }}
+          invalid={!!errors.password} message={errors.password}
+        />
+        {!admin && <a href="/reset-password" className={`mt-3.5 self-end leading-none ${authLinkClass}`}>Forgot your password?</a>}
+        <AuthSubmitButton busy={submitting} label="Log in" busyLabel="Signing in…" className="mt-7 h-[54px] w-[84%]" />
+        <AuthFormError>{formError}</AuthFormError>
       </form>
-      <div className="mt-6 text-center text-[13px] text-muted-foreground">
-        Don't have an account? <a className="font-medium text-primary hover:opacity-80" href="/register">Sign up</a>
-      </div>
     </>
   );
 };

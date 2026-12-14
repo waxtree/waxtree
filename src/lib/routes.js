@@ -1,7 +1,9 @@
 export const legacyRouteMap = {
   '/login.html': '/login',
   '/register.html': '/register',
-  '/forgot-password.html': '/forgot-password',
+  '/forgot-password.html': '/reset-password',
+  // The old "ask for a reset link" page; /reset-password does that now.
+  '/forgot-password': '/reset-password',
   '/reset-password.html': '/reset-password',
   '/preview.html': '/app',
 };

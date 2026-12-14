@@ -7,7 +7,7 @@ import { LoginPage } from './pages/LoginPage';
 const AdminApp = () => (
   <Routes>
     <Route path="/admin" element={<AdminPage />} />
-    <Route path="/login" element={<LoginPage />} />
+    <Route path="/login" element={<LoginPage admin />} />
     <Route path="*" element={<Navigate to="/admin" replace />} />
   </Routes>
 );

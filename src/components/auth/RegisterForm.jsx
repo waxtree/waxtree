@@ -1,107 +1,133 @@
 import { useEffect, useState } from 'react';
-import { Brand } from '@/components/AppChrome';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
-import { AuthStatusMessage } from '@/components/auth/AuthStatusMessage';
-import { FormAlert } from '@/components/auth/FormAlert';
-import { FormField } from '@/components/auth/FormField';
-import { PasswordInput } from '@/components/auth/PasswordInput';
-import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
-import { Spinner } from '@/components/auth/Spinner';
+import { AuthField } from '@/components/auth/AuthField';
+import { AuthFormError } from '@/components/auth/AuthFormError';
+import { AuthHeading } from '@/components/auth/AuthHeading';
+import { AuthNotice } from '@/components/auth/AuthNotice';
+import { AuthSubmitButton } from '@/components/auth/AuthSubmitButton';
+import { StrengthMeter } from '@/components/auth/StrengthMeter';
 import { emailIsValid } from '@/lib/auth';
+import { authLinkClass } from '@/lib/authUi';
 import { supabase } from '@/lib/supabase';
 
+const EMPTY = { username: '', email: '', password: '', confirm: '' };
+
+const usernameError = username => {
+  if (!username) return 'Pick a username';
+  if (username.length < 3) return 'At least 3 characters';
+  if (!/^[a-zA-Z0-9_.-]+$/.test(username)) return 'Letters, numbers, _ . - only';
+  return '';
+};
+
 export const RegisterForm = () => {
-  const [values, setValues] = useState({ username: '', email: '', password: '', confirm: '' });
+  const [values, setValues] = useState(EMPTY);
+  const [showPassword, setShowPassword] = useState(false);
+  const [tried, setTried] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [confirmedEmail, setConfirmedEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
 
   useEffect(() => {
-    document.title = 'Create account — WaxTree';
+    document.title = 'Create your account — WaxTree';
     void supabase.auth.getSession().then(({ data }) => { if (data.session) window.location.href = '/app'; });
   }, []);
 
-  const update = key => event => setValues(current => ({ ...current, [key]: event.target.value }));
+  const update = key => event => {
+    setValues(current => ({ ...current, [key]: event.target.value }));
+    setErrors(current => (current[key] ? { ...current, [key]: '' } : current));
+  };
+  const reveal = { shown: showPassword, onToggle: () => setShowPassword(shown => !shown) };
+
+  // Live hint under "Confirm password", as in the design.
+  const matches = values.confirm && values.confirm === values.password;
+  const matchNote = !values.confirm
+    ? (tried ? 'Please repeat your password' : '')
+    : (matches ? 'Passwords match' : 'Passwords don’t match yet');
 
   const submit = async event => {
     event.preventDefault();
     const username = values.username.trim();
     const email = values.email.trim();
     const nextErrors = {};
-    if (!username) nextErrors.username = 'Enter a username';
-    else if (username.length < 3) nextErrors.username = 'At least 3 characters';
-    else if (!/^[a-zA-Z0-9_.-]+$/.test(username)) nextErrors.username = 'Letters, numbers, _ . - only';
+    const badUsername = usernameError(username);
+    if (badUsername) nextErrors.username = badUsername;
     if (!email) nextErrors.email = 'Enter your email';
-    else if (!emailIsValid(email)) nextErrors.email = 'Invalid email';
-    if (!values.password) nextErrors.password = 'Enter a password';
-    else if (values.password.length < 8) nextErrors.password = 'At least 8 characters';
-    if (!values.confirm) nextErrors.confirm = 'Confirm your password';
-    else if (values.password !== values.confirm) nextErrors.confirm = 'Passwords do not match';
+    else if (!emailIsValid(email)) nextErrors.email = 'That email doesn’t look right';
+    if (values.password.length < 8) nextErrors.password = 'At least 8 characters';
+    setTried(true);
     setErrors(nextErrors);
     setFormError('');
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length || !matches) return;
 
     setSubmitting(true);
-    const { data, error } = await supabase.auth.signUp({ email, password: values.password, options: { data: { username } } });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password: values.password,
+      options: { data: { username }, emailRedirectTo: `${location.origin}/login` },
+    });
     if (error) {
       setSubmitting(false);
-      setFormError(error.message.includes('already registered') ? 'Email already registered. Sign in instead.' : error.message);
+      setFormError(error.message.includes('already registered') ? 'That email already has an account — log in instead.' : error.message);
       return;
     }
     if (data.session) window.location.href = '/app';
-    else setConfirmedEmail(email);
+    else setSentTo(email);
   };
 
-  if (confirmedEmail) {
+  const startOver = () => {
+    setValues(EMPTY);
+    setSentTo('');
+    setSubmitting(false);
+    setTried(false);
+    setErrors({});
+  };
+
+  if (sentTo) {
     return (
       <>
-        <Brand subtitle="Almost done!" />
-        <AuthStatusMessage
-          icon="📬"
-          title="Check your email"
-          body={<>We've sent a confirmation link to <strong className="text-foreground">{confirmedEmail}</strong>.<br />Click the link to activate your account.</>}
-          href="/login"
-          action="Go to sign in"
-        />
+        <AuthHeading title="Create your account" size="tall" />
+        <AuthNotice className="mt-11" title="Check your email" note={`We sent a link to ${sentTo}. Open it to confirm your account, then start with one name you love.`}>
+          <button type="button" onClick={startOver} className={authLinkClass}>Use a different email</button>
+        </AuthNotice>
       </>
     );
   }
 
   return (
     <>
-      <Brand subtitle="Create your account" />
-      <FormAlert>{formError}</FormAlert>
-      <form onSubmit={submit} noValidate>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground/70">Profile</div>
-        <FormField label="Username" htmlFor="register-username" error={errors.username}>
-          <Input id="register-username" aria-invalid={!!errors.username} value={values.username} onChange={update('username')} placeholder="e.g. djluca" autoComplete="username" maxLength={32} />
-        </FormField>
-        <FormField label="Email" htmlFor="register-email" error={errors.email}>
-          <Input id="register-email" aria-invalid={!!errors.email} value={values.email} onChange={update('email')} type="email" placeholder="your@email.com" autoComplete="email" />
-        </FormField>
-
-        <Separator className="my-5" />
-
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground/70">Security</div>
-        <FormField label="Password" htmlFor="register-password" error={errors.password}>
-          <PasswordInput id="register-password" error={errors.password} value={values.password} onChange={update('password')} placeholder="Min. 8 characters" autoComplete="new-password" />
-          <PasswordStrengthMeter password={values.password} />
-        </FormField>
-        <FormField label="Confirm password" htmlFor="register-confirm" error={errors.confirm}>
-          <PasswordInput id="register-confirm" error={errors.confirm} value={values.confirm} onChange={update('confirm')} placeholder="Repeat password" autoComplete="new-password" />
-        </FormField>
-
-        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-          {submitting && <Spinner />}
-          {submitting ? 'Creating account…' : 'Create account'}
-        </Button>
+      <AuthHeading title="Create your account" size="tall" />
+      <form onSubmit={submit} noValidate className="flex w-full flex-col items-center">
+        <AuthField
+          id="register-username" label="Username" size="tall" className="mt-5"
+          type="text" autoComplete="username" required maxLength={32} placeholder="e.g. dubdigger"
+          value={values.username} onChange={update('username')}
+          invalid={!!errors.username} message={errors.username}
+        />
+        <AuthField
+          id="register-email" label="Email" size="tall" className="mt-3"
+          type="email" autoComplete="email" required placeholder="you@crate.fm"
+          value={values.email} onChange={update('email')}
+          invalid={!!errors.email} message={errors.email}
+        />
+        <AuthField
+          id="register-password" label="Password" size="tall" className="mt-[22px]"
+          autoComplete="new-password" required minLength={8} placeholder="At least 8 characters"
+          value={values.password} onChange={update('password')} reveal={reveal}
+          invalid={!!errors.password} message={errors.password}
+        />
+        <StrengthMeter password={values.password} />
+        <AuthField
+          id="register-confirm" label="Confirm password" size="tall" className="mt-3"
+          autoComplete="new-password" required placeholder="Type it again"
+          value={values.confirm} onChange={update('confirm')} reveal={reveal}
+          invalid={!!values.confirm && !matches} message={matchNote} tone={matches ? 'ok' : 'error'} reserveMessage
+        />
+        <AuthSubmitButton busy={submitting} label="Create account" busyLabel="Creating your account…" className="mt-[18px] h-[52px] w-full" />
+        <AuthFormError className="mt-3">{formError}</AuthFormError>
+        <div className="mt-4 text-[14px] text-[#165e40]">
+          Already have an account? <a href="/login" className="font-bold text-[#0f4d33] underline underline-offset-[3px]">Log in</a>
+        </div>
       </form>
-      <div className="mt-6 text-center text-[13px] text-muted-foreground">
-        Already have an account? <a className="font-medium text-primary" href="/login">Sign in</a>
-      </div>
     </>
   );
 };
