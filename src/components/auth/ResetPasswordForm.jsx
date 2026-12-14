@@ -24,7 +24,11 @@ export const ResetPasswordForm = () => {
     if (!emailIsValid(normalized)) return setError('That email doesn’t look right');
     setError('');
     setSubmitting(true);
-    await supabase.auth.resetPasswordForEmail(normalized, { redirectTo: `${location.origin}/update-password` });
+    // The link lands on /reset-password, the address already allowed in
+    // Supabase's Redirect URLs; that page shows the new-password form when
+    // it's opened from the link. (/update-password works too once it's
+    // added to the allow list.)
+    await supabase.auth.resetPasswordForEmail(normalized, { redirectTo: `${location.origin}/reset-password` });
     setSubmitting(false);
     setSentTo(normalized);
   };
