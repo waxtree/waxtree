@@ -162,15 +162,40 @@ const orbitRecipes = ({ favoriteArtists, favoriteLabels, probes }) => {
   }));
 };
 
-const freshRecipe = ({ genres, rand, year }) => {
-  const style = genres.length ? genres[Math.floor(rand() * genres.length)] : null;
+// "New releases": what came out this year in the styles the person likes —
+// Techno if it's techno, Dub Techno if it's dub techno, both if both. The
+// picked genres count, and so does any style their likes lean on clearly.
+const NEW_RELEASE_STYLES = 3;
+const MIN_LIKE_SHARE = 0.15;
+// In January and February this year is still nearly empty on Discogs, so the
+// string reaches back into last year too.
+const EARLY_MONTHS = 2;
+
+const newReleaseStyles = ({ genres, likeTaste, known }) => {
+  const weights = likeTaste.styleWeight;
+  const strongest = Math.max(0, ...Object.values(weights));
+  const likeShare = style => (strongest ? (weights[style] || 0) / strongest : 0);
+  const liked = Object.keys(weights).filter(style => likeShare(style) >= MIN_LIKE_SHARE);
+  const score = style => (genres.includes(style) ? 1 : 0) + likeShare(style);
+  return [...new Set([...genres, ...liked])]
+    .filter(style => known.includes(style))
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, NEW_RELEASE_STYLES);
+};
+
+const listStyles = styles => (styles.length < 2 ? styles.join('') : `${styles.slice(0, -1).join(', ')} and ${styles.at(-1)}`);
+
+const newReleasesRecipe = ({ genres, likeTaste, known, year, month }) => {
+  const styles = newReleaseStyles({ genres, likeTaste, known });
+  const years = month < EARLY_MONTHS ? [year, year - 1] : [year];
+  const span = years.length > 1 ? `${year - 1}–${String(year).slice(2)}` : String(year);
   return {
-    id: `fresh:${style || 'any'}`,
+    id: 'new-releases',
     kind: 'fresh',
     mode: 'fresh',
-    title: style ? `New in ${style}` : 'New this year',
-    subtitle: 'Out lately, ready to play',
-    queries: [{ ...(style ? { style } : {}), year }],
+    title: 'New releases',
+    subtitle: styles.length ? `Out in ${span} · ${listStyles(styles)}` : `Out in ${span}`,
+    queries: (styles.length ? styles : [null]).flatMap(style => years.map(queryYear => ({ ...(style ? { style } : {}), year: queryYear }))),
   };
 };
 
@@ -203,7 +228,7 @@ const tasteYear = (yearWeights, rand, currentYear) => {
 // Years already covered by a likes/era string, per style ("Techno|2024").
 const coveredYears = recipes => new Set(recipes.flatMap(recipe => recipe.queries.map(query => `${query.style}|${query.year}`)));
 
-export const buildRecipes = ({ profile, genres, signals, likeTaste, yearWeights, favoriteArtists, favoriteLabels, probes, knownStyles, rand, year }) => {
+export const buildRecipes = ({ profile, genres, signals, likeTaste, yearWeights, favoriteArtists, favoriteLabels, probes, knownStyles, rand, year, month }) => {
   // Likes first: they're the freshest, most direct signal of taste.
   const personal = [...likeRecipes(likeTaste, knownStyles), ...eraRecipes({ signals, genres, known: knownStyles })];
   const base = baseGenreRecipes({ genres, yearWeights, covered: coveredYears(personal), rand, year });
@@ -213,7 +238,6 @@ export const buildRecipes = ({ profile, genres, signals, likeTaste, yearWeights,
   const limit = single ? Math.max(profile.rows, SINGLE_GENRE_ROWS) : profile.rows;
   const orbitCount = single ? Math.min(profile.orbitRows, 1) : profile.orbitRows;
   const orbit = orbitCount ? orbitRecipes({ favoriteArtists, favoriteLabels, probes }).slice(0, orbitCount) : [];
-  const fresh = profile.newRow ? [freshRecipe({ genres, rand, year })] : [];
   // Several genres but few strings (no favourites to read eras from): top up
   // with the nearby shades of each, so a daily digger still gets a full page.
   const shades = genres.length > 1
@@ -221,8 +245,11 @@ export const buildRecipes = ({ profile, genres, signals, likeTaste, yearWeights,
     : [];
   // The personal (era) strings lead, with the plain genre strings between
   // them; the close-neighbour strings sit third so a short page keeps them.
-  const lead = [...fresh, ...interleave([personal, base]), ...shades];
+  const lead = [...interleave([personal, base]), ...shades];
   const ordered = [...lead.slice(0, 2), ...orbit, ...lead.slice(2)];
   const seen = new Set();
-  return ordered.filter(recipe => !seen.has(recipe.id) && seen.add(recipe.id)).slice(0, limit);
+  const strings = ordered.filter(recipe => !seen.has(recipe.id) && seen.add(recipe.id)).slice(0, limit);
+  // New releases sit on top of the page, on top of (not instead of) the
+  // usual strings.
+  return [newReleasesRecipe({ genres, likeTaste, known: knownStyles, year, month }), ...strings];
 };

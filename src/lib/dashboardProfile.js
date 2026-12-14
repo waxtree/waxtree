@@ -30,8 +30,6 @@ export const digProfile = ({ role, frequency }) => {
     depth,
     rows,
     perRow,
-    // Month-or-less diggers get "what came out lately, ready to play".
-    newRow: known === 'monthly' || known === 'random',
     // Strings built around the favourites' own label family. None for the
     // deepest diggers (they know it); more of them the nearer the profile.
     orbitRows: depth >= 0.85 ? 0 : depth >= 0.45 ? 1 : 2,

@@ -1390,7 +1390,7 @@ async function pushStateToCloud(){
       payload.likedTracks=threeWayMergeDict(base?.likedTracks,payload.likedTracks,c.likedTracks);
       payload.likes={...(c.likes||{}),...(payload.likes||{})}; // plain boolean flip, never deleted — local's own value always correctly wins
       payload.listens={...(c.listens||{}),...(payload.listens||{})}; // only ever set, never removed — a plain union is exact, no base needed
-      // Per-follow scan baseline (see scanFollowsForNewReleases) — each
+      // Per-follow scan baseline (see followScanKnownIds) — each
       // key is fully REWRITTEN on every scan (never incrementally added
       // to), and there's no user-facing "forget this baseline" action, so
       // there's nothing here a real per-key deletion could ever mean —
@@ -1764,10 +1764,13 @@ const st={
   likesGenreOpen:new Set(), // which genre sections are expanded in My Likes — transient, not persisted
   follows:saved?.follows||[],
   // type+':'+discogs_id -> array of release ids already seen for that
-  // followed artist/label, so scanFollowsForNewReleases() only ever
-  // flags a release the FIRST time it's ever seen, on any device.
+  // followed artist/label. Written by the old follow scan, which opened a
+  // "New releases" popup; that popup was retired 2026-12-14 (it flagged old
+  // releases Discogs had only just catalogued as "new" — new releases now
+  // live in a Home dashboard row instead). Still loaded and synced so a
+  // future follow-based feature can start from this history.
   followScanKnownIds:saved?.followScanKnownIds||{},
-  newReleasesModal:false,newReleasesFound:[],
+
   // client-id (branch.id / node.id / a synthetic 'tree:'+rootId key) ->
   // Supabase uuid, for syncNewSchema() below. Cloud-synced (not just
   // local) so a second device maps the SAME client entity to the SAME
@@ -4245,7 +4248,7 @@ async function searchDashboardReleases(params){
     results:(data.results||[]).map(r=>({
       id:r.id,title:r.title,thumb:r.thumb||null,year:parseInt(r.year,10)||null,
       label:(r.label||[])[0]||null,labels:(r.label||[]).slice(0,3),styles:(r.style||[]).slice(0,4),
-      format:(r.formats||[])[0]?.name||null,have:r.community?.have||0,want:r.community?.want||0,master:r.master_id||0,
+      format:(r.formats||[])[0]?.name||null,reissue:[...(r.format||[]),...(r.formats||[]).flatMap(f=>f.descriptions||[])].some(d=>/reissue|repress|remaster/i.test(d)),have:r.community?.have||0,want:r.community?.want||0,master:r.master_id||0,
     })),
   };
 }
@@ -6764,121 +6767,6 @@ function toggleFollow(node){
   saveSt();rr();
 }
 
-// ── Follow scan (new releases) ───────────────────────────────
-// Light version, deliberately: checks run at login and every 20 minutes
-// while the tab stays open, nothing happens while the app is closed. A
-// true always-on background scan would need a real server-side scheduled
-// job plus its own Discogs-quota budgeting shared across every user's
-// session — same shape of problem as the YouTube quota work, not taken on
-// here without a concrete need for it yet.
-let followScanRunning=false;
-const FOLLOW_SCAN_BATCH=6;
-function isOwnedRelease(rel){
-  return rel.type==='master'?st.discogsCollMasterIds.includes(rel.id):st.discogsCollReleaseIds.includes(rel.id);
-}
-async function scanFollowsForNewReleases(){
-  // Explicitly ALL of st.follows, not just whichever ones happen to also
-  // be open as tree nodes right now — those are two separate, unrelated
-  // sets (a followed artist may never have been explored, and an explored
-  // node may not be followed).
-  if(followScanRunning||!st.follows.length)return;
-  followScanRunning=true;
-  const found=[];
-  try{
-    // Bandcamp follows (see followIdentity) have no discogs_id — nothing
-    // here to query Discogs' own /artists or /labels releases endpoint
-    // with. Skipped rather than let each one burn a guaranteed-404 every
-    // scan; a Bandcamp-side "new release" check needs its own
-    // re-scrape-and-diff approach, not built yet.
-    const discogsFollows=st.follows.filter(f=>f.discogs_id!=null);
-    for(let i=0;i<discogsFollows.length;i+=FOLLOW_SCAN_BATCH){
-      const batch=discogsFollows.slice(i,i+FOLLOW_SCAN_BATCH);
-      const results=await Promise.all(batch.map(async f=>{
-        const key=f.type+':'+f.discogs_id;
-        try{
-          const path=f.type==='label'?'/labels/'+f.discogs_id+'/releases':'/artists/'+f.discogs_id+'/releases';
-          const rd=await dReq(path,{per_page:'25',sort:'year',sort_order:'desc'});
-          // Discogs' own /labels/{id}/releases (confirmed live 2026-09-19
-          // against a real label) can list the SAME release id more than
-          // once in one page — not a Waxtree fetch bug, its response
-          // genuinely repeats entries. Left undeduped, a repeated id could
-          // surface as two identical "New release" cards (React even
-          // warns about the duplicate key) for what's really one release.
-          let rels=[...new Map((rd.releases||[]).map(r=>[r.id,r])).values()];
-          // Same "Main" preference fetchArtistData() already uses for an
-          // artist's own discography — a remix credit or a various-artists
-          // compilation appearance isn't really "a new release BY them" in
-          // the sense this notification means. Labels have no such
-          // distinction (it's just their catalog), so left as-is.
-          if(f.type==='artist'){
-            const mainOnly=rels.filter(r=>r.role==='Main');
-            if(mainOnly.length)rels=mainOnly;
-          }
-          return{f,key,rels};
-        }catch(e){console.warn('Waxtree: follow scan failed for',f.name,e);return{f,key,rels:null};}
-      }));
-      for(const{f,key,rels}of results){
-        if(rels===null)continue;
-        const known=new Set(st.followScanKnownIds[key]||[]);
-        // Baseline on the FIRST-ever check for this followed entry —
-        // otherwise following someone with a long back catalog would flag
-        // their entire history as "new" the moment this feature first
-        // runs, or the moment the user follows someone new.
-        const isFirstCheck=!(key in st.followScanKnownIds);
-        const newOnes=isFirstCheck?[]:rels.filter(r=>!known.has(r.id)&&!isOwnedRelease(r));
-        // Accumulate onto `known`, never replace it outright — `rels` is
-        // only ever the top 25 most recent (per_page:'25' above), and a
-        // prolific artist/label can have hundreds or thousands of total
-        // releases (Satoshi Tomiie: 1299). Discogs keeps adding entries
-        // to an active back catalog over time (scans, corrections,
-        // reissues), which pushes that fixed 25-release window forward —
-        // an old release sitting right at the edge of it can slide back
-        // INTO the window on a later scan even though nothing about it
-        // actually changed. Replacing the known set wholesale each time
-        // made that "reappearance" look exactly like a genuine new
-        // release; confirmed live 2026-09-21 with a 2019 Satoshi Tomiie
-        // release (13247390, sitting at position 25/25 on the day this
-        // was reported) surfacing as "New" out of nowhere. Once a release
-        // has ever been seen in any scan, it stays known for good.
-        st.followScanKnownIds[key]=[...new Set([...known,...rels.map(r=>r.id)])];
-        // Cap how many releases from ONE artist/label fetch full detail in
-        // a single scan — a burst of activity from one prolific source
-        // shouldn't crowd out (or quota-starve) everyone else being
-        // checked in the same pass.
-        for(const rel of newOnes.slice(0,5)){
-          try{
-            let fetchId,rdFull;
-            if(rel.type==='master'){
-              if(rel.main_release){fetchId=rel.main_release;rdFull=await dReq('/releases/'+fetchId);}
-              else{fetchId='m'+rel.id;rdFull=await dReq('/masters/'+rel.id);}
-            }else{
-              fetchId=rel.id;rdFull=await dReq('/releases/'+fetchId);
-            }
-            const entries=buildTrackEntries(rdFull,fetchId,`https://www.discogs.com/release/${rel.id}`,rel.year,null,rel.thumb||'');
-            const track=entries.find(t=>t.videoId)||entries[0];
-            if(track){
-              // buildTrackEntries only fills trackArtistName for various-
-              // artist releases — a normal solo release leaves it null,
-              // which would make toggleLike's resolution chain fall back
-              // to the release's LABEL name as the "artist". Not found
-              // via any tree node here (findTrackAndNode never matches),
-              // so this is the only chance to get it right.
-              if(!track.trackArtistName)track.trackArtistName=f.type==='artist'?f.name:(rdFull.artists?.[0]?stripDiscogsSuffix(rdFull.artists[0].name):f.name);
-              discoveredTracks[track.id]=track; // so toggleLike/playlist can resolve it, same pattern Related Tracks uses
-              found.push({track,followName:f.name,followType:f.type,followThumb:f.thumb,releaseTitle:rdFull.title||rel.title||'',followDiscogsId:f.discogs_id});
-            }
-          }catch(e){console.warn('Waxtree: fetching new release detail failed for',f.name,e);}
-        }
-      }
-      saveSt(); // persist known-ids progressively — a scan spans many batches, no reason to lose earlier progress if later ones fail
-    }
-  }finally{
-    followScanRunning=false;
-    if(found.length){st.newReleasesFound=found;st.newReleasesModal=true;}
-    rr();
-  }
-}
-
 async function uploadAvatar(file){
   if(file.size>10*1024*1024)throw new Error('Photo must be under 10 MB');
   const dataUrl=await new Promise((resolve,reject)=>{
@@ -7101,21 +6989,12 @@ purgeExpiredCache();
   loadFollows();
   handleDiscogsCallback();
   ensureNodeLoaded(st.selectedId);
-  // Wait for the cloud pull to settle first — it may bring in follows (or
-  // followScanKnownIds) this device's local copy doesn't have yet, e.g. a
-  // follow added on another device. hydrateFromCloud() never rejects (its
-  // own try/catch swallows failures), so .then() always fires. The
-  // interval is a light re-check while the tab stays open — no server-
-  // side/background component when the app itself isn't open, by design
-  // (the "light version" — see project_waxtree memory).
   // Backstop so a slow/failed cloud read can never leave the onboarding
   // gate on its loading screen forever; if the pull lands later with a
   // finished onboarding, mergeOnboarding() lifts the gate by itself.
   setTimeout(()=>{if(!st.cloudSettled){st.cloudSettled=true;rr();}},8000);
   hydrateFromCloud().then(()=>{
     st.cloudSettled=true;rr();
-    scanFollowsForNewReleases();
-    setInterval(scanFollowsForNewReleases,20*60*1000);
   });
   // A plain page reload restores st.nodes from localStorage directly — it never
   // calls selectNode(), so the version check there alone would never fire for
@@ -7353,7 +7232,7 @@ export const waxTreeActions={
   getDigitalLibraryEntries,groupTracksByRelease,handleDiscogsCallback,inDiscogsCollection,inDiscogsWantlist,isOwned,linkLibrary,logQueue,
   liveSearchTick,matchLibraryWithDiscogs,moveNodeToBranch,mutateState,nodeFullyExplored,parseGenreYearChipName,parseYoutubeUrlInput,pickResult,removeChip,removeExploreYear,
   fetchGenreYearReleaseDetails,getGenreYearReleaseDetail,
-  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,dismissRelated,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,scanFollowsForNewReleases,
+  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,dismissRelated,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,
   resolveStoreUrl,selectNode,setTheme,stopPlay,submitYoutubeLink,syncDiscogsAccount,syncYtPlayer,toggleExploreStyle,toggleFollow,toggleLike,togglePin,uploadAvatar,
   ytGetSnapshot,ytSeekFraction,ytTogglePlayPause,
   badgeListened,baseTitleKey,extractRemixCandidate,getCloneRelease,getDeejayRelease,getDeezerRelease,getDeezerPreviewUrl,getHardwaxAudioBlobUrl,getHardwaxAudioPreview,getHardwaxComment,getResolvedRemixArtist,getYoyakuRelease,matchCloneTrack,matchDeejayTrack,matchDeezerTrack,matchYoyakuTrack,normalizeStr,playDeezerPreview,
