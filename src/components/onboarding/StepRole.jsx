@@ -7,7 +7,7 @@ const ROLE_ICONS = { dj: Disc3, digger: Compass, listener: Headphones };
 
 export const StepRole = ({ state, actions }) => (
   <>
-    <StepHeading title="Who are you?" subtitle="Pick the one that fits you best — it shapes how WaxTree digs for you." />
+    <StepHeading title="Who are you?" subtitle="Pick the one that fits you best — it shapes how Waxtree digs for you." />
     <div role="radiogroup" aria-label="Who are you?" className="flex flex-col gap-3">
       {ROLE_OPTIONS.map(option => (
         <OptionCard

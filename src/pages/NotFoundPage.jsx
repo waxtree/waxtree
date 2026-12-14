@@ -12,7 +12,7 @@ export const NotFoundPage = () => {
         <p className="text-xs font-bold uppercase text-muted-foreground/70">404</p>
         <h1 className="mt-2 text-2xl font-bold">Page not found</h1>
         <Button asChild className="mt-6 rounded-full">
-          <Link to="/">Back to WaxTree</Link>
+          <Link to="/">Back to Waxtree</Link>
         </Button>
       </main>
     </ThemeFrame>

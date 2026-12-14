@@ -11,8 +11,8 @@ import { mapLimit } from '@/lib/mapLimit';
 // One key, holding only the finished strings (a few dozen compact records),
 // never the raw 100-release search pages — localStorage quota has bitten this
 // app before. Valid for the rest of the local day and for the same taste.
-const CACHE_KEY = 'wt-dash-v2';
-const LEGACY_CACHE_KEY = 'wt-dash-v1';
+const CACHE_KEY = 'wt-dash-v3';
+const LEGACY_CACHE_KEYS = ['wt-dash-v1', 'wt-dash-v2'];
 const FETCH_LANES = 2;
 const PROBE_LIMIT = 6;
 // A string with fewer records than this isn't worth a row (a thin sample, or
@@ -39,7 +39,7 @@ const readCache = () => {
 
 const writeCache = value => {
   try {
-    localStorage.removeItem(LEGACY_CACHE_KEY);
+    LEGACY_CACHE_KEYS.forEach(key => localStorage.removeItem(key));
     localStorage.setItem(CACHE_KEY, JSON.stringify(value));
   } catch {
     // No room or no storage: the dashboard just rebuilds next time.
@@ -191,6 +191,7 @@ export const useDashboard = (state, actions) => {
         knownStyles: actions.exploreStyles,
         rand,
         year: new Date().getFullYear(),
+        month: new Date().getMonth(),
       });
       const plans = recipes.map(recipe => planRecipe(recipe, rand));
       setRows(recipes.map(skeleton));

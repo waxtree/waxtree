@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, Heart, Tag } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CookieBanner, ThemeFrame } from '@/components/AppChrome';
 import { FavoritePicker } from '@/components/onboarding/FavoritePicker';
@@ -11,7 +11,6 @@ import { ContactModal } from '@/components/waxtree/ContactModal';
 import { DonateModal } from '@/components/waxtree/DonateModal';
 import { Header } from '@/components/waxtree/Header';
 import { Modal } from '@/components/waxtree/Modal';
-import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
 import { PlaylistsModal } from '@/components/waxtree/PlaylistsModal';
 import { PremiumModal } from '@/components/waxtree/PremiumModal';
 import { QueueRow } from '@/components/waxtree/QueueRow';
@@ -117,7 +116,6 @@ const ModalLayer = ({ state, session, actions }) => {
   if (state.contactModal) return <ContactModal actions={actions} />;
   if (state.donateModal) return <DonateModal actions={actions} />;
   if (state.heroesModal) return <HeroesModal state={state} actions={actions} />;
-  if (state.newReleasesModal) return <NewReleasesModal state={state} actions={actions} />;
   if (state.premiumModal) return <PremiumModal key={state.premiumModal} limit={state.premiumModal} actions={actions} />;
   return null;
 };
@@ -336,7 +334,7 @@ const LibrariesModal = ({ state, actions }) => {
 
       {state.librariesTab === 'sync' ? (
         <div className="py-3">
-          {state.welcomeSyncIntro && <div className="mb-4 rounded-lg bg-primary/10 p-3"><strong className="block text-[13px]">Welcome to WaxTree!</strong><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Add your music by linking your local folder and connecting your Discogs account below. Matching tracks will be tagged while you dig.</p></div>}
+          {state.welcomeSyncIntro && <div className="mb-4 rounded-lg bg-primary/10 p-3"><strong className="block text-[13px]">Welcome to Waxtree!</strong><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Add your music by linking your local folder and connecting your Discogs account below. Matching tracks will be tagged while you dig.</p></div>}
           <p className="mb-4 text-[12px] text-muted-foreground">Connect your music sources — matching tracks get tagged while you dig.</p>
 
           <SectionHeader title="💾 Local Music Folder" />
@@ -554,36 +552,3 @@ const HeroesModal = ({ state, actions }) => {
   );
 };
 
-const NewReleasesModal = ({ state, actions }) => {
-  const close = () => actions.mutateState(value => { value.newReleasesModal = false; });
-  return (
-    <Modal title="New releases" close={close}>
-      {state.newReleasesFound.length ? state.newReleasesFound.map((release, index) => <NewReleaseRow key={`${release.followType}-${release.followDiscogsId}-${release.track?.id || index}`} release={release} state={state} actions={actions} close={close} />) : <p className="py-8 text-center text-xs text-muted-foreground/70">No new releases</p>}
-    </Modal>
-  );
-};
-
-const NewReleaseRow = ({ release, state, actions, close }) => {
-  const [playlistOpen, setPlaylistOpen] = useState(false);
-  const track = release.track;
-  if (!track) return null;
-  const artistName = track.trackArtistName || release.followName;
-  const queuedTrack = { ...track, artistName };
-  const liked = !!state.likes[track.id];
-  const queued = state.dasAscoltare.some(item => item.id === track.id);
-  return (
-    <div className="relative flex items-center gap-3 border-b border-border py-2">
-      {track.thumbUrl ? <img className="size-11 rounded-lg object-cover" src={track.thumbUrl} alt="" /> : <div className="flex size-11 items-center justify-center rounded-lg bg-secondary">💿</div>}
-      <div className="min-w-0 flex-1"><strong className="block truncate text-[13px]">{release.releaseTitle || track.album || track.title}</strong><span className="text-[11px] text-muted-foreground">New from {release.followName}{track.year ? ` · ${track.year}` : ''}</span></div>
-      {track.videoId && <button type="button" onClick={() => { actions.doPlay(track.id, track.videoId, track.title, artistName); close(); }} className="text-primary">▶</button>}
-      <button type="button" title="Like" onClick={() => actions.toggleLike(track.id)} className={`flex items-center justify-center ${liked ? 'text-primary' : 'text-muted-foreground/70'}`}>
-        <Heart className={`size-3.5 ${liked ? 'fill-current' : ''}`} />
-      </button>
-      <div className="relative flex items-center">
-        <button type="button" title="Add to playlist" onClick={() => setPlaylistOpen(value => !value)} className={`flex items-center justify-center ${queued ? 'text-primary' : 'text-muted-foreground/70'}`}><Tag className="size-3.5" /></button>
-        {playlistOpen && <PlaylistDrop track={queuedTrack} state={state} actions={actions} onClose={() => setPlaylistOpen(false)} />}
-      </div>
-      <button type="button" className={buttonSecondary} onClick={() => { actions.addNode(release.followType, release.followDiscogsId, release.followName, null, state.activeBranchId); close(); }}>Explore ›</button>
-    </div>
-  );
-};

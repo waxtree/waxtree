@@ -1,5 +1,5 @@
 // Writes what the app fetches from Discogs and Bandcamp into the shared
-// WaxTree catalog (supabase/catalog_v1.sql), so the next person to open the
+// Waxtree catalog (supabase/catalog_v1.sql), so the next person to open the
 // same artist/label can be served from our own database.
 //
 // Write-only for now: nothing in the app reads these tables yet, so a
@@ -590,12 +590,12 @@ const handleError = (error) => {
   if (SETUP_ERROR_CODES.has(error?.code)) {
     // Catalog tables not created yet (or no permission): stop trying for a
     // while instead of failing on every Discogs call.
-    if (Date.now() > pausedUntil) console.info('WaxTree: catalog not available yet, pausing catalog writes:', error.message);
+    if (Date.now() > pausedUntil) console.info('Waxtree: catalog not available yet, pausing catalog writes:', error.message);
     pausedUntil = Date.now() + PAUSE_ON_SETUP_ERROR_MS;
     clearPending();
     return;
   }
-  console.warn('WaxTree: catalog write failed (non-fatal):', error?.message || error);
+  console.warn('Waxtree: catalog write failed (non-fatal):', error?.message || error);
 };
 
 // One value Postgres refuses (a CHECK) rejects the whole batch, so a failed
@@ -670,7 +670,7 @@ export const catalogObserveDiscogs = (path, params, data) => {
         pending.listings.push({ ownerType, ownerDiscogsId: Number(m[2]), data, page, perPage: 100 }));
     }
   } catch (error) {
-    console.warn('WaxTree: catalog observe failed (non-fatal):', error);
+    console.warn('Waxtree: catalog observe failed (non-fatal):', error);
   }
 };
 

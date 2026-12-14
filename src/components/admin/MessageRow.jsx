@@ -10,7 +10,7 @@ const KIND_LABELS = { bug: 'Bug', idea: 'Idea', question: 'Question', other: 'Ot
 export const MessageRow = ({ message, busy, onToggleRead }) => {
   const unread = !message.read_at;
   const from = [message.username, message.email].filter(Boolean).join(' · ') || 'Deleted account';
-  const reply = message.email ? `mailto:${message.email}?subject=${encodeURIComponent(`Re: your WaxTree ${KIND_LABELS[message.kind]?.toLowerCase() || 'message'}`)}` : null;
+  const reply = message.email ? `mailto:${message.email}?subject=${encodeURIComponent(`Re: your Waxtree ${KIND_LABELS[message.kind]?.toLowerCase() || 'message'}`)}` : null;
   return (
     <article className={`border-l-2 py-3 pl-3 pr-1 ${unread ? 'border-primary bg-primary/[.04]' : 'border-transparent'}`}>
       <div className="flex flex-wrap items-center gap-2">

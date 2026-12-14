@@ -83,7 +83,7 @@ export function Brand({ subtitle }) {
   return (
     <div className="mb-8 text-center">
       <img className="mx-auto mb-[18px] size-[92px] object-contain" src="/logo.svg" alt="" />
-      <div className="text-[26px] font-bold text-primary">WaxTree</div>
+      <div className="text-[26px] font-bold text-primary">Waxtree</div>
       <div className="mt-1.5 text-[13px] text-[var(--wt-muted)]">{subtitle}</div>
     </div>
   );
@@ -158,7 +158,7 @@ export function CookieBanner({ includeSentry = false, app = false, user = null }
   return (
     <div className="fixed inset-x-0 bottom-0 z-[2000] flex flex-wrap items-center justify-between gap-4 border-t border-[var(--wt-border)] bg-[var(--wt-surface)] px-5 py-4 shadow-[0_-4px_20px_rgba(0,0,0,.15)]">
       <p className="min-w-[220px] flex-1 text-left text-[13px] leading-5 text-[var(--wt-muted)]">
-        We use cookies to understand how WaxTree is used and to catch errors. This won't affect your ability to use the {app ? 'app' : 'site'} either way.
+        We use cookies to understand how Waxtree is used and to catch errors. This won't affect your ability to use the {app ? 'app' : 'site'} either way.
       </p>
       <div className="flex shrink-0 gap-2.5">
         <button onClick={() => choose(false)} className="rounded-full border-[1.5px] border-[var(--wt-border)] px-[18px] py-2 text-[13px] font-semibold text-[var(--wt-muted)] hover:border-[var(--wt-muted)]">Decline</button>

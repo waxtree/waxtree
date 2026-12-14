@@ -15,7 +15,7 @@ export const ResetPasswordForm = () => {
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState('');
 
-  useEffect(() => { document.title = 'Reset your password — WaxTree'; }, []);
+  useEffect(() => { document.title = 'Reset your password — Waxtree'; }, []);
 
   const submit = async event => {
     event.preventDefault();

@@ -52,7 +52,7 @@ export const AdminPage = () => {
     }
   }, []);
 
-  useEffect(() => { document.title = 'WaxTree — Admin'; void load(); }, [load]);
+  useEffect(() => { document.title = 'Waxtree — Admin'; void load(); }, [load]);
 
   const toggleUser = async user => {
     if (!confirm(`Set this user to ${user.premium ? 'Free' : 'Premium'}?`)) return;
@@ -105,7 +105,7 @@ export const AdminPage = () => {
   return (
     <ThemeFrame theme={theme} className="min-h-dvh p-6 text-sm">
       <main className="mx-auto max-w-[1180px]">
-        <h1 className="text-2xl font-bold">WaxTree — Admin</h1>
+        <h1 className="text-2xl font-bold">Waxtree — Admin</h1>
         <p className="mt-1 text-xs text-muted-foreground">Internal only. Not linked from the app.</p>
 
         {status !== 'ready' ? (

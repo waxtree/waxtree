@@ -11,7 +11,7 @@ const LIMIT_LABELS = { 'limit:branches': 'Branch limit', 'limit:nodes': 'Node li
 export const AccessRequestRow = ({ request, busy, onToggleRead }) => {
   const unread = !request.read_at;
   const from = [request.username, request.email].filter(Boolean).join(' · ') || 'Deleted account';
-  const reply = request.email ? `mailto:${request.email}?subject=${encodeURIComponent('Re: your WaxTree access request')}` : null;
+  const reply = request.email ? `mailto:${request.email}?subject=${encodeURIComponent('Re: your Waxtree access request')}` : null;
   return (
     <article className={`flex flex-wrap items-center gap-2 border-l-2 py-2.5 pl-3 pr-1 ${unread ? 'border-primary bg-primary/[.04]' : 'border-transparent'}`}>
       <Badge variant={unread ? 'default' : 'secondary'}>{LIMIT_LABELS[request.page] || 'Limit'}</Badge>

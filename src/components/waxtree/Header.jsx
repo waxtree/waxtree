@@ -26,7 +26,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
         data-tour="home"
         onClick={actions.showDashboard}
         title="Home"
-        aria-label="WaxTree home"
+        aria-label="Waxtree home"
         aria-current={state.view === 'dashboard' ? 'page' : undefined}
         className="flex shrink-0 items-center gap-1.5 rounded-md outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/50 max-sm:gap-1.5"
       >

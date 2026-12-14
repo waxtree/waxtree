@@ -74,7 +74,7 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* WaxTree's brand palette: sage paper and forest ink, with the
+/* Waxtree's brand palette: sage paper and forest ink, with the
    auth screens' lime kept for highlights only (redesign, Dec 2026). Mirrored
    in src/components/AppChrome.jsx's --wt-* palettes, and mapped onto
    shadcn's standard token names, so shadcn components (Button, Card,

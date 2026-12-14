@@ -19,7 +19,7 @@ export const UpdatePasswordForm = ({ recovery }) => {
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => { document.title = 'Choose a new password — WaxTree'; }, []);
+  useEffect(() => { document.title = 'Choose a new password — Waxtree'; }, []);
 
   const reveal = { shown: showPassword, onToggle: () => setShowPassword(shown => !shown) };
   const tooShort = password.length < 8;

@@ -56,7 +56,7 @@ export const StepSync = ({ state, session, actions }) => {
           <span className="ml-auto text-xs font-medium text-primary">Required</span>
         </div>
         <p className="text-[13px] leading-5 text-muted-foreground">
-          Your files are read right here in your browser — they never leave your computer. WaxTree only keeps track titles and artists.
+          Your files are read right here in your browser — they never leave your computer. Waxtree only keeps track titles and artists.
         </p>
 
         {linked && (
@@ -66,8 +66,8 @@ export const StepSync = ({ state, session, actions }) => {
               <strong className="block">{trackCount.toLocaleString()} tracks linked — all good.</strong>
               <span className="text-muted-foreground">
                 {matching
-                  ? `WaxTree is matching your library with online releases (${state.libraryMatchProgress.done} / ${state.libraryMatchProgress.total} artists checked). This keeps running in the background, even if you carry on. `
-                  : 'WaxTree matches your library with online releases in the background. '}
+                  ? `Waxtree is matching your library with online releases (${state.libraryMatchProgress.done} / ${state.libraryMatchProgress.total} artists checked). This keeps running in the background, even if you carry on. `
+                  : 'Waxtree matches your library with online releases in the background. '}
                 We'll remind you to rescan every 14 days, and you can rescan any time from Settings.
               </span>
             </div>
@@ -109,7 +109,7 @@ export const StepSync = ({ state, session, actions }) => {
           <strong className="text-[15px] font-semibold text-foreground">Your Discogs account</strong>
           <span className="ml-auto text-xs font-medium text-muted-foreground">Optional</span>
         </div>
-        <p className="text-[13px] leading-5 text-muted-foreground">Bring in your collection and wantlist so WaxTree knows your vinyl too.</p>
+        <p className="text-[13px] leading-5 text-muted-foreground">Bring in your collection and wantlist so Waxtree knows your vinyl too.</p>
         {state.discogsUser ? (
           <p className="mt-3 flex items-center gap-2 text-[13px] text-foreground">
             <CheckCircle2 className="size-4 text-primary" aria-hidden="true" /> Connected as <strong>@{state.discogsUser}</strong>
