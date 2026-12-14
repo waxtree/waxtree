@@ -34,6 +34,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
         <span className="text-2xl font-bold text-primary max-sm:hidden">WaxTree</span>
         <span className="self-end pb-1 text-[13px] font-medium text-muted-foreground/70 max-sm:hidden">Beta</span>
       </button>
+      <ViewSwitch state={state} actions={actions} />
       {/* Search needs real room to actually be usable — on mobile that
           means dropping everything else that isn't essential: the
           wordmark above, and Playlists/Level here (Playlists moves into
@@ -43,7 +44,6 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
           so little room left that its actual text input was invisible —
           only the "Explore" mode pill showed. */}
       <Search state={state} actions={actions} />
-      <ViewSwitch state={state} actions={actions} />
       <div className="flex-1 max-sm:hidden" />
       <Button
         data-tour="playlists"
