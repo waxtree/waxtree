@@ -20,7 +20,7 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
       </Button>
       {/* The wordmark is the Home button: it brings back the dashboard, which
           stays underneath the digging workspace the whole time. Wordmark
-          only, like the auth screens: the round mark lives on as favicon. */}
+          only on desktop, like the auth screens. */}
       <button
         type="button"
         data-tour="home"
@@ -30,7 +30,9 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
         aria-current={state.view === 'dashboard' ? 'page' : undefined}
         className="flex shrink-0 items-center gap-1.5 rounded-md outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/50 max-sm:gap-1.5"
       >
-        <span className="font-heading text-[22px] font-bold leading-none text-primary max-sm:text-lg">Waxtree</span>
+        {/* On a phone the search needs the room, so the round mark stands in for the wordmark there. */}
+        <img className="hidden size-8 object-contain max-sm:block" src="/logo.svg" alt="" />
+        <span className="font-heading text-[22px] font-bold leading-none text-primary max-sm:hidden">Waxtree</span>
         <span className="self-start rounded-sm bg-accent px-1 py-px text-[11px] font-semibold leading-4 text-accent-foreground max-sm:hidden">beta</span>
       </button>
       <ViewSwitch state={state} actions={actions} />
