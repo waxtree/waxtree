@@ -13,7 +13,7 @@ import { buttonSecondary } from '@/lib/waxtreeUi';
 const PAGE_SIZE = 10;
 
 // A node whose artist/label isn't in Discogs at all — its whole content
-// comes from that act's own Bandcamp page. Discogs stays WaxTree's
+// comes from that act's own Bandcamp page. Discogs stays Waxtree's
 // primary catalog; this is the supplement (see searchBandcamp /
 // addBandcampNode in the engine). Renders its own header + release grid
 // rather than going through the Discogs-shaped Content/NodeDetails path.

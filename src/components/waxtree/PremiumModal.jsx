@@ -24,7 +24,7 @@ export const PremiumModal = ({ limit, actions }) => {
     <Modal title="Feature coming soon" close={close} maxWidth="400px">
       <div className="text-center">
         <div className="mb-2 text-4xl">🔒</div>
-        <p className="mb-5 text-[13px] leading-5 text-muted-foreground">We&apos;re still working on this — it&apos;ll be available soon. Thanks for testing WaxTree!</p>
+        <p className="mb-5 text-[13px] leading-5 text-muted-foreground">We&apos;re still working on this — it&apos;ll be available soon. Thanks for testing Waxtree!</p>
         {requested && (
           <p role="status" className="-mt-2 mb-4 text-xs font-medium text-primary">
             {status.state === 'sent' ? 'Request sent — we’ll get back to you at your account email.' : 'You’ve already requested access — we’ll be in touch.'}

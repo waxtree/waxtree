@@ -14,7 +14,7 @@ class AppErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('WaxTree app render failed:', error, info);
+    console.error('Waxtree app render failed:', error, info);
   }
 
   render() {
@@ -28,16 +28,16 @@ export const AppPage = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    document.title = 'WaxTree';
+    document.title = 'Waxtree';
     let active = true;
     Promise.all([import('@/lib/waxTreeEngine.jsx'), import('@/components/WaxTreeApp.jsx')])
       .then(([engine, view]) => { if (active) setLoaded({ engine, View: view.WaxTreeApp }); })
-      .catch(importError => { console.error('WaxTree app import failed:', importError); if (active) setError(importError); });
+      .catch(importError => { console.error('Waxtree app import failed:', importError); if (active) setError(importError); });
     return () => { active = false; };
   }, []);
 
   if (error) return <AppFailure error={error} />;
-  if (!loaded) return <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">Loading WaxTree…</div>;
+  if (!loaded) return <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">Loading Waxtree…</div>;
   const { engine, View } = loaded;
   return <AppErrorBoundary><View engine={engine} /></AppErrorBoundary>;
 };

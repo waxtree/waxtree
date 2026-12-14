@@ -16,8 +16,8 @@ export const LandingPage = () => {
       </div>
 
       <main className="max-w-[480px] text-center">
-        <img className="mx-auto mb-6 size-[120px] object-contain" src="/logo.svg" alt="WaxTree" />
-        <h1 className="mb-3.5 text-[38px] font-bold text-primary">WaxTree</h1>
+        <img className="mx-auto mb-6 size-[120px] object-contain" src="/logo.svg" alt="Waxtree" />
+        <h1 className="mb-3.5 text-[38px] font-bold text-primary">Waxtree</h1>
         <p className="mb-9 text-[15px] leading-6 text-muted-foreground">Dig deeper. Explore artists and labels as a living, non-destructive family tree — and never lose track of where you started.</p>
         <Button asChild size="lg" className="h-auto rounded-2xl px-9 py-[15px] text-[15px] font-bold">
           <a href="/register">Create an account</a>

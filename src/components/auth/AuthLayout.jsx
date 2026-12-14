@@ -37,7 +37,7 @@ export const AuthLayout = ({ size = 'compact', question, actionLabel, actionHref
       <AuthBackground decor={decor} />
       <div className="relative z-[2] flex h-dvh flex-col">
         <header className="flex flex-none items-center justify-between gap-4 px-[46px] py-5 max-sm:px-5">
-          <a href="/" aria-label="WaxTree home" className="flex items-center">
+          <a href="/" aria-label="Waxtree home" className="flex items-center">
             <img src="/auth/wt-logo.svg" alt="" className="w-14 max-sm:w-11" />
           </a>
           {actionHref && (

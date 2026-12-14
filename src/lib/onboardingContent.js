@@ -22,7 +22,7 @@ export const FREQUENCY_OPTIONS = [
 ];
 
 export const WHY_POINTS = [
-  { title: 'Your favourites set the starting point', text: 'Artists, labels and genres tell WaxTree what your taste sounds like, so suggestions start close to home.' },
+  { title: 'Your favourites set the starting point', text: 'Artists, labels and genres tell Waxtree what your taste sounds like, so suggestions start close to home.' },
   { title: 'Your pace sets the depth', text: "Dig daily and you get deeper, more niche picks — and plenty of them. Check in monthly and you get the essentials, plus a month of new releases ready to play." },
-  { title: 'Your library keeps it fresh', text: "Knowing what you already own lets WaxTree tag it while you dig, so your time goes to music that's new to you." },
+  { title: 'Your library keeps it fresh', text: "Knowing what you already own lets Waxtree tag it while you dig, so your time goes to music that's new to you." },
 ];

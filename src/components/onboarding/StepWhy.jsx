@@ -3,7 +3,7 @@ import { WHY_POINTS } from '@/lib/onboardingContent';
 
 export const StepWhy = () => (
   <>
-    <StepHeading title="Why we asked" subtitle="Everything you just told us shapes how WaxTree digs for you." />
+    <StepHeading title="Why we asked" subtitle="Everything you just told us shapes how Waxtree digs for you." />
     <ol className="flex flex-col gap-4">
       {WHY_POINTS.map((point, index) => (
         <li key={point.title} className="flex gap-4">

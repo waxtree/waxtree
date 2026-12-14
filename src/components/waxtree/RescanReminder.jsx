@@ -11,7 +11,7 @@ const readSnooze = () => {
 };
 
 // Browsers can't rescan a folder in the background, so instead of promising
-// an automatic rescan, WaxTree asks once the last one is 14 days old and
+// an automatic rescan, Waxtree asks once the last one is 14 days old and
 // opens the sync tab so it takes one click.
 export const RescanReminder = ({ session, actions }) => {
   const [snoozedUntil, setSnoozedUntil] = useState(readSnooze);

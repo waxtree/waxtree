@@ -11,10 +11,10 @@ export const DonateModal = ({ actions }) => {
   const [opened, setOpened] = useState(false);
   const close = () => actions.mutateState(value => { value.donateModal = false; });
   return (
-    <Modal title="Support WaxTree" close={close} maxWidth="400px">
+    <Modal title="Support Waxtree" close={close} maxWidth="400px">
       <div className="text-center">
         <div className="mb-2 text-4xl">🌱</div>
-        <p className="mb-2 text-[13px] leading-5 text-muted-foreground">WaxTree is free and independently made. If it helps your digging, a donation helps keep it running and growing.</p>
+        <p className="mb-2 text-[13px] leading-5 text-muted-foreground">Waxtree is free and independently made. If it helps your digging, a donation helps keep it running and growing.</p>
         <p className="mb-5 text-[11px] leading-4 text-muted-foreground/70">You&apos;ll be taken to PayPal. Donations are voluntary and don&apos;t unlock anything — thank you either way!</p>
         <div className="flex flex-col gap-2">
           <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className={`${buttonPrimary} block w-full py-2.5`}>Donate with PayPal</a>

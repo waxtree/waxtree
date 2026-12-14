@@ -48,7 +48,7 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* WaxTree's brand palette (see src/components/AppChrome.jsx's own
+/* Waxtree's brand palette (see src/components/AppChrome.jsx's own
    --wt-* palettes, the source of truth this was ported from) mapped onto
    shadcn's standard token names, so shadcn components (Button, Card,
    Input, ...) match the rest of the app instead of defaulting to

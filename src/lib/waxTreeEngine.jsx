@@ -248,7 +248,7 @@ function resolveVariousArtists(releaseId){
         });
         result=[...seen.values()];
       }catch(e){
-        console.warn('WaxTree: Various-artist breakdown failed for release',releaseId,e);
+        console.warn('Waxtree: Various-artist breakdown failed for release',releaseId,e);
         vaResolveInFlight.delete(releaseId);
         return; // don't cache a failed attempt — retry on a later call
       }
@@ -280,7 +280,7 @@ function resolveHeroArtistName(artistNorm){
         const hit=results.find(r=>normalizeStr(stripDiscogsSuffix(r.title))===artistNorm);
         result=hit?{id:hit.id,name:hit.title}:null;
       }catch(e){
-        console.warn('WaxTree: hero artist resolve failed for',artistNorm,e);
+        console.warn('Waxtree: hero artist resolve failed for',artistNorm,e);
         result=undefined; // network hiccup — don't cache, retry on a later call
       }
       heroArtistResolveInFlight.delete(artistNorm);
@@ -311,7 +311,7 @@ function resolveHeroProfileImage(type,discogsId){
         const data=await dReq(type==='label'?'/labels/'+discogsId:'/artists/'+discogsId);
         url=data.images?.find(i=>i.type==='primary')?.uri||data.images?.[0]?.uri||'';
       }catch(e){
-        console.warn('WaxTree: hero profile image fetch failed for',type,discogsId,e);
+        console.warn('Waxtree: hero profile image fetch failed for',type,discogsId,e);
         heroImageResolveInFlight.delete(ck);
         return; // don't cache — retry on a later call
       }
@@ -507,7 +507,7 @@ function isOwned(trackTitle,trackArtist,trackDuration){
 // thumbnails, no release info — so a real "release" view can only be built
 // from tracks already loaded into the tree (st.nodes), cross-checked against
 // the scan via isOwned(). This can't discover artists never explored in
-// WaxTree; it's the same matching isOwned() already does for the "In your
+// Waxtree; it's the same matching isOwned() already does for the "In your
 // digital library" badge, just aggregated across every explored node.
 function getDigitalLibraryEntries(){
   // Keyed and grouped by release (not pushed once per owned track) — a
@@ -568,7 +568,7 @@ function getDigitalLibraryEntries(){
 
 function saveOwnedTracks(list){
   try{localStorage.setItem('wt-owned',JSON.stringify(list));return true;}
-  catch(e){console.warn('WaxTree: could not persist library index:',e);return false;}
+  catch(e){console.warn('Waxtree: could not persist library index:',e);return false;}
 }
 function loadOwnedTracks(){
   try{const r=localStorage.getItem('wt-owned');if(r)return JSON.parse(r);}catch{}
@@ -584,7 +584,7 @@ function loadDigitalMatches(){
   return {};
 }
 function saveDigitalMatches(m){
-  try{localStorage.setItem('wt-digital-matches',JSON.stringify(m));}catch(e){console.warn('WaxTree: could not persist digital matches:',e);}
+  try{localStorage.setItem('wt-digital-matches',JSON.stringify(m));}catch(e){console.warn('Waxtree: could not persist digital matches:',e);}
 }
 // Which artistNorm keys have already been searched (match found or not) —
 // without this, every "Match again" click re-searched the entire library
@@ -597,7 +597,7 @@ function loadCheckedArtists(){
 }
 function saveCheckedArtists(set){
   try{localStorage.setItem('wt-digital-matches-checked',JSON.stringify([...set]));}
-  catch(e){console.warn('WaxTree: could not persist checked-artists list:',e);}
+  catch(e){console.warn('Waxtree: could not persist checked-artists list:',e);}
 }
 // Discogs search results mix releases/masters/artists/labels by text
 // relevance — for a library of underground/niche producer names the actual
@@ -735,7 +735,7 @@ async function matchLibraryWithDiscogs(){
   // Nothing left from previous runs — a click here means starting a full
   // fresh pass in case Discogs data changed since.
   if(!remaining.length){checked=new Set();remaining=allArtists;}
-  console.log('WaxTree library match: starting run',{
+  console.log('Waxtree library match: starting run',{
     distinctArtists:allArtists.length,artistsRemaining:remaining.length,
     tracksSkippedNoArtist:st.ownedTracks.length-st.ownedTracks.filter(t=>t.artistNorm&&t.titleNorm).length,
   });
@@ -776,7 +776,7 @@ async function matchLibraryWithDiscogs(){
           }catch{}
         }
         return{artistNorm,cands};
-      }catch(e){console.warn('WaxTree: artist search failed for',artistNorm,e);return{artistNorm,cands:[],failed:true};}
+      }catch(e){console.warn('Waxtree: artist search failed for',artistNorm,e);return{artistNorm,cands:[],failed:true};}
     }));
     for(const{artistNorm,cands,failed}of searchResults){
       if(!st.libraryMatchRunning)break;
@@ -811,7 +811,7 @@ async function matchLibraryWithDiscogs(){
               st.libraryMatchProgress.found++;
             }
           });
-        }catch(e){console.warn('WaxTree: fetching artist data failed for',artistNorm,e);hadFailure=true;}
+        }catch(e){console.warn('Waxtree: fetching artist data failed for',artistNorm,e);hadFailure=true;}
       }
       // Second pass: whatever the artist-catalog window missed — deep
       // catalog beyond fetchArtistData()'s 200-track/newest-first cap, or
@@ -853,7 +853,7 @@ async function matchLibraryWithDiscogs(){
           }
           lsSet(vKey,verdict);
           if(verdict.match){matches[key]=verdict.match;st.libraryMatchProgress.found++;}
-        }catch(e){console.warn('WaxTree: track search failed for',t.titleNorm,e);hadFailure=true;}
+        }catch(e){console.warn('Waxtree: track search failed for',t.titleNorm,e);hadFailure=true;}
       }
       // Only a genuinely completed pass (search succeeded even if it found
       // nothing) retires this artist — a failed one goes back into
@@ -871,7 +871,7 @@ async function matchLibraryWithDiscogs(){
     // progress counter.
     if(isSyncTabOpen()&&Date.now()-lastProgressRr>=1000){lastProgressRr=Date.now();rr();}
   }
-  console.log('WaxTree library match: run finished',{
+  console.log('Waxtree library match: run finished',{
     artistsCheckedThisRun:st.libraryMatchProgress.done,tracksFoundThisRun:st.libraryMatchProgress.found,
     artistsCheckedTotal:checked.size,artistsTotal:allArtists.length,tracksMatchedTotal:Object.keys(matches).length,
   });
@@ -913,19 +913,19 @@ async function linkLibrary(onProgress=()=>{}){
   }
   stats.folders=Object.values(dirMap).filter(f=>f.path!=='');
   stats.dirs=stats.folders.length;
-  console.log('WaxTree scan report:',{audioFiles:audioFiles.length,totalFilesSeen:files.length,foldersScanned:stats.dirs,nonAudioFiles:stats.otherFiles,hiddenJunkFiles:stats.junkFiles,byExtension:stats.extCounts});
+  console.log('Waxtree scan report:',{audioFiles:audioFiles.length,totalFilesSeen:files.length,foldersScanned:stats.dirs,nonAudioFiles:stats.otherFiles,hiddenJunkFiles:stats.junkFiles,byExtension:stats.extCounts});
   console.table(stats.folders);
   const{results:owned,idStats}=await extractAllMetadata(audioFiles,onProgress);
   const scannedAt=new Date().toISOString();
   st.ownedTracks=owned;
-  // How many tracks even HAVE an artist WaxTree can search Discogs with —
+  // How many tracks even HAVE an artist Waxtree can search Discogs with —
   // directly answers "why did only a fraction of my library match": a
   // track with no artist detected (no ID3 artist tag AND a filename that
   // doesn't parse as "Artist - Title") never gets attempted by
   // matchLibraryWithDiscogs() at all, no matter how good the matching
   // logic is. distinctArtists is what that function actually iterates.
   const withArtist=owned.filter(o=>o.artistNorm).length;
-  console.log('WaxTree library metadata report:',{
+  console.log('Waxtree library metadata report:',{
     totalTracks:owned.length,
     withArtist,noArtist:owned.length-withArtist,
     distinctArtists:new Set(owned.map(o=>o.artistNorm).filter(Boolean)).size,
@@ -953,7 +953,7 @@ async function linkLibrary(onProgress=()=>{}){
     // refresh it so the 14-day rescan reminder (and the onboarding's
     // "library linked" check) reflect this scan without a reload.
     if(data?.user&&wtSession){wtSession={...wtSession,user:data.user};rr();}
-  }catch(e){console.warn('WaxTree: could not update library metadata:',e);}
+  }catch(e){console.warn('Waxtree: could not update library metadata:',e);}
   return{count:owned.length,scannedAt,filesFound:audioFiles.length,persisted,stats,idStats};
 }
 
@@ -1017,7 +1017,7 @@ async function flushEvents(){
     const{error}=await sb.from('digging_events').insert(batch);
     if(error)throw error;
   }catch(e){
-    console.warn('WaxTree: digging-event batch dropped:',e?.message||e);
+    console.warn('Waxtree: digging-event batch dropped:',e?.message||e);
   }
 }
 // supabase-js inserts don't survive tab close — use a keepalive fetch
@@ -1122,16 +1122,16 @@ function saveSt(){
     if(e.name==='QuotaExceededError'){
       const freed=purgeExpiredCache();
       enforceCacheBudget(); // TTL purge alone can free nothing if everything's still fresh
-      console.warn('WaxTree: localStorage quota hit on core save — purged',freed,'expired cache entries, retrying');
+      console.warn('Waxtree: localStorage quota hit on core save — purged',freed,'expired cache entries, retrying');
       try{
         localStorage.setItem(SK,corePayload);
         localStorage.setItem(SK+':ts',String(Date.now()));
       }catch(e2){
-        console.warn('WaxTree: core save still failing after purge:',e2);
+        console.warn('Waxtree: core save still failing after purge:',e2);
         window.Sentry?.captureException instanceof Function&&Sentry.captureException(e2,{tags:{area:'local-save-after-purge'}});
       }
     }else{
-      console.warn('WaxTree: local save failed:',e);
+      console.warn('Waxtree: local save failed:',e);
       window.Sentry?.captureException instanceof Function&&Sentry.captureException(e,{tags:{area:'local-save'}});
     }
   }
@@ -1322,7 +1322,7 @@ function threeWayMergeTree(baseBranches,localBranches,remoteBranches,baseNodes,l
 // together anyway.
 const SYNC_BASE_KEY=SK+':syncbase';
 function loadSyncBase(){try{const r=localStorage.getItem(SYNC_BASE_KEY);return r?JSON.parse(r):null;}catch{return null;}}
-function saveSyncBase(base){try{localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(base));}catch(e){console.warn('WaxTree: could not persist cloud-sync base snapshot:',e);}}
+function saveSyncBase(base){try{localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(base));}catch(e){console.warn('Waxtree: could not persist cloud-sync base snapshot:',e);}}
 function looksLikeDataWipe(a,b){
   const aNodes=a.nodes?.length||0,bNodes=b.nodes?.length||0;
   const aFollows=a.follows?.length||0,bFollows=b.follows?.length||0;
@@ -1345,8 +1345,8 @@ function maybeSnapshotHistory(payload){
   if(Date.now()-last<USER_STATE_SNAPSHOT_INTERVAL_MS)return;
   try{localStorage.setItem(K,String(Date.now()));}catch{}
   sb.from('user_state_history').insert({user_id:wtSession.user.id,data:payload}).then(({error})=>{
-    if(error){console.warn('WaxTree: history snapshot failed:',error);return;}
-    sb.rpc('prune_user_state_history').then(({error:pe})=>{if(pe)console.warn('WaxTree: history prune failed:',pe);});
+    if(error){console.warn('Waxtree: history snapshot failed:',error);return;}
+    sb.rpc('prune_user_state_history').then(({error:pe})=>{if(pe)console.warn('Waxtree: history prune failed:',pe);});
   });
 }
 async function pushStateToCloud(){
@@ -1411,7 +1411,7 @@ async function pushStateToCloud(){
       payload.onboarding=mergeOnboarding(payload.onboarding,c.onboarding);
     }
     if(existing?.data&&looksLikeDataWipe(payload,existing.data)){
-      console.warn('WaxTree: refusing to sync — new state looks like an unexplained wipe compared to the existing cloud backup.');
+      console.warn('Waxtree: refusing to sync — new state looks like an unexplained wipe compared to the existing cloud backup.');
       window.Sentry?.captureMessage instanceof Function&&Sentry.captureMessage('Blocked a suspicious cloud-state wipe',{tags:{area:'cloud-backup-guard'}});
       return; // nothing safe to push right now — also skip the history snapshot and syncNewSchema below
     }
@@ -1420,7 +1420,7 @@ async function pushStateToCloud(){
     saveSyncBase({playlists:payload.playlists,dasAscoltare:payload.dasAscoltare,follows:payload.follows,likedTracks:payload.likedTracks,branches:payload.branches,nodes:payload.nodes});
     maybeSnapshotHistory(payload);
   }catch(e){
-    console.warn('WaxTree: cloud backup failed (will retry on next change):',e);
+    console.warn('Waxtree: cloud backup failed (will retry on next change):',e);
     window.Sentry?.captureException instanceof Function&&Sentry.captureException(e,{tags:{area:'cloud-backup-push'}});
   }
   // Groundwork for the future profiles/sessions/trees/nodes schema (see
@@ -1534,7 +1534,7 @@ async function syncNewSchema(){
     const staleNodeIds=(remoteNodes||[]).map(r=>r.id).filter(id=>!keepNodeIds.has(id));
     if(staleNodeIds.length)await sb.from('nodes').delete().in('id',staleNodeIds);
   }catch(e){
-    console.warn('WaxTree: new-schema sync failed (non-fatal — user_state remains the source of truth):',e);
+    console.warn('Waxtree: new-schema sync failed (non-fatal — user_state remains the source of truth):',e);
   }
 }
 function ensureNodeLoaded(id){
@@ -1545,11 +1545,11 @@ async function hydrateFromCloud(){
   try{
     const{data,error}=await sb.from('user_state').select('data,updated_at').eq('user_id',wtSession.user.id).maybeSingle();
     if(error){
-      console.warn('WaxTree: cloud restore query failed:',error);
+      console.warn('Waxtree: cloud restore query failed:',error);
       window.Sentry?.captureException instanceof Function&&Sentry.captureException(new Error('hydrateFromCloud query failed: '+error.message),{tags:{area:'cloud-backup-pull'}});
       return;
     }
-    if(!data){console.info('WaxTree: no cloud backup found yet for this account.');return;}
+    if(!data){console.info('Waxtree: no cloud backup found yet for this account.');return;}
     const c=data.data||{};
     // Merge these specific fields BEFORE the timestamp gate below even
     // runs — same threeWayMerge* helpers pushStateToCloud already uses,
@@ -1650,7 +1650,7 @@ async function hydrateFromCloud(){
       if(mergedAnything){saveSt();rr();}
       return;
     }
-    if(looksWiped)console.warn('WaxTree: local state looks wiped next to a real cloud backup — restoring from cloud despite the local timestamp.');
+    if(looksWiped)console.warn('Waxtree: local state looks wiped next to a real cloud backup — restoring from cloud despite the local timestamp.');
     if(c.selectedId!==undefined)st.selectedId=c.selectedId;
     if(c.activeBranchId)st.activeBranchId=c.activeBranchId;
     if(c.chips)st.chips=c.chips;
@@ -1680,7 +1680,7 @@ async function hydrateFromCloud(){
     ensureNodeLoaded(st.selectedId);
     rr();
   }catch(e){
-    console.warn('WaxTree: cloud restore failed:',e);
+    console.warn('Waxtree: cloud restore failed:',e);
     window.Sentry?.captureException instanceof Function&&Sentry.captureException(e,{tags:{area:'cloud-backup-pull'}});
   }
 }
@@ -1714,7 +1714,7 @@ const USER_SCOPED_KEYS=[SK,SK+':ts','wt-discogs-collection','wt-discogs-wantlist
   let savedOwner=null;
   try{savedOwner=JSON.parse(localStorage.getItem(SK)||'null')?.ownerId||null;}catch{}
   if(savedOwner&&savedOwner!==sessionUid){
-    console.warn('[WaxTree] Different account signed in on this browser — clearing previous account\'s local data to prevent a cross-account leak');
+    console.warn('[Waxtree] Different account signed in on this browser — clearing previous account\'s local data to prevent a cross-account leak');
     USER_SCOPED_KEYS.forEach(k=>{try{localStorage.removeItem(k);}catch{}});
   }
 })();
@@ -2099,7 +2099,7 @@ async function refreshRelatedTracks(nowTrack,seen,known){
         // noticeably tighter match to a Detroit/dub-inflected techno track
         // than the broad style search alone returns.
         const comboStyle=styles.join(',');
-        console.info('[WaxTree Debug] refreshRelatedTracks: fresh search — trackKey=',trackKey,'comboStyle=',comboStyle,'labelId=',nowTrack.labelId,'title=',nowTrack.title);
+        console.info('[Waxtree Debug] refreshRelatedTracks: fresh search — trackKey=',trackKey,'comboStyle=',comboStyle,'labelId=',nowTrack.labelId,'title=',nowTrack.title);
         // A year-locked seed used to run alongside the year-free one, and
         // Array.push order put it first — since it alone could return up to
         // 25 results, it could (and did — confirmed live, 2026-07-18) fill
@@ -2208,7 +2208,7 @@ async function refreshRelatedTracks(nowTrack,seen,known){
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('related-tracks search timed out after '+(TIMEOUT_MS/1000)+'s')),TIMEOUT_MS)),
     ]);
   }catch(e){
-    console.warn('WaxTree: related-tracks refresh failed:',e?.message||e);
+    console.warn('Waxtree: related-tracks refresh failed:',e?.message||e);
     // Mark this track as "done" for the session even on failure —
     // otherwise every render (paint() runs on nearly every state change)
     // would retry immediately, since nothing else marks it resolved.
@@ -2297,7 +2297,7 @@ function saveCosineIdMap(m){
   if(keys.length>COSINE_ID_MAP_CAP){
     keys.slice(0,keys.length-COSINE_ID_MAP_CAP).forEach(k=>delete m[k]);
   }
-  try{localStorage.setItem('wt-cosine-ids-v2',JSON.stringify(m));}catch(e){console.warn('WaxTree: could not persist Cosine track ids:',e);}
+  try{localStorage.setItem('wt-cosine-ids-v2',JSON.stringify(m));}catch(e){console.warn('Waxtree: could not persist Cosine track ids:',e);}
 }
 let cosineIdMap=loadCosineIdMap();
 // 2026-12-13: every 'no Cosine match' (false) cached before the tiered
@@ -2333,7 +2333,7 @@ let cosineIdMap=loadCosineIdMap();
 })();
 // Spacing out retries after a failure, not a permanent cache — same
 // concurrent-request burst (or just the shared, always-on Discogs proxy
-// being under load from every other WaxTree user at once — see dReq(),
+// being under load from every other Waxtree user at once — see dReq(),
 // which never actually uses a personal per-user token) that can trip a
 // transient failure would also immediately retrigger it on the very next
 // render if nothing paced that out. Shared by every Related Tracks source
@@ -2417,7 +2417,7 @@ async function resolveCosineTrackId(np){
   // worth retrying later, so it must not end up cached as a no-match.
   const lookup=async url=>{
     try{return(await cosineFetch('lookup',{url})).data||[];}
-    catch(e){if(e.status!==404){console.warn('WaxTree: Cosine track lookup failed (will retry):',e?.message||e);anyFailed=true;}return[];}
+    catch(e){if(e.status!==404){console.warn('Waxtree: Cosine track lookup failed (will retry):',e?.message||e);anyFailed=true;}return[];}
   };
   for(const v of videoIds){
     const hit=(await lookup('https://www.youtube.com/watch?v='+v))[0];
@@ -2430,7 +2430,7 @@ async function resolveCosineTrackId(np){
       const exact=byArtist.find(isThisTrack);
       if(exact?.id)return save(exact.id);
       sameArtist=byArtist[0]?.id||null;
-    }catch(e){console.warn('WaxTree: Cosine search failed (will retry):',e?.message||e);anyFailed=true;}
+    }catch(e){console.warn('Waxtree: Cosine search failed (will retry):',e?.message||e);anyFailed=true;}
   }
   for(const url of[...releaseUrls,bcUrl].filter(Boolean)){
     const items=await lookup(url);
@@ -2528,7 +2528,7 @@ async function resolveCosineCards(items){
     const settled=await Promise.allSettled(batch.map(resolveCosineCard));
     settled.forEach(r=>{
       if(r.status==='fulfilled'){if(r.value)out.push(r.value);}
-      else{complete=false;console.warn('WaxTree: Cosine card resolution failed (will retry):',r.reason?.message||r.reason);}
+      else{complete=false;console.warn('Waxtree: Cosine card resolution failed (will retry):',r.reason?.message||r.reason);}
     });
   }
   return{cards:out,complete};
@@ -2564,7 +2564,7 @@ function ensureCosineRelatedLoading(np){
         if(complete){lsSet(cardsKey,cards);relatedResetRetries('cards:'+cosineId);}
         else relatedMarkFailed('cards:'+cosineId);
       })
-      .catch(e=>{console.warn('WaxTree: Related by Cosine.club failed (will retry):',e?.message||e);relatedMarkFailed('cards:'+cosineId);})
+      .catch(e=>{console.warn('Waxtree: Related by Cosine.club failed (will retry):',e?.message||e);relatedMarkFailed('cards:'+cosineId);})
       .then(()=>{cosineResolveLoading.delete(cosineId);renderRelatedTracks();});
   }
 }
@@ -2600,7 +2600,7 @@ function getRelatedList(){
 }
 function saveRelatedList(){
   try{localStorage.setItem(relatedListKey,JSON.stringify(relatedList));}
-  catch(e){console.warn('WaxTree: could not persist the Related Tracks list:',e);}
+  catch(e){console.warn('Waxtree: could not persist the Related Tracks list:',e);}
 }
 function cosineItemToCard(item){
   return{playId:'cosine:'+item.video_id,videoId:item.video_id,title:item.track||item.name,artist:item.artist,
@@ -2771,7 +2771,7 @@ function saveYtMatches(m){
   if(keys.length>YT_MATCHES_CAP){
     keys.slice(0,keys.length-YT_MATCHES_CAP).forEach(k=>{delete m[k];delete ytNoMatchAt[k];});
   }
-  try{localStorage.setItem('wt-yt-matches',JSON.stringify(m));}catch(e){console.warn('WaxTree: could not persist YouTube matches:',e);}
+  try{localStorage.setItem('wt-yt-matches',JSON.stringify(m));}catch(e){console.warn('Waxtree: could not persist YouTube matches:',e);}
 }
 let ytMatches=loadYtMatches();
 // A confirmed no-match is no longer permanent: the matching criteria and
@@ -2830,7 +2830,7 @@ function isExpiredNoMatch(trackId){
 // artistNorm/labelNorm -> their confirmed YouTube channel id, so the next
 // track by the same artist/label can skip straight to fetchChannelUploads().
 function loadYtChannelMap(){try{const r=localStorage.getItem('wt-yt-channels');return r?JSON.parse(r):{};}catch{return{};}}
-function saveYtChannelMap(m){try{localStorage.setItem('wt-yt-channels',JSON.stringify(m));}catch(e){console.warn('WaxTree: could not persist YouTube channel map:',e);}}
+function saveYtChannelMap(m){try{localStorage.setItem('wt-yt-channels',JSON.stringify(m));}catch(e){console.warn('Waxtree: could not persist YouTube channel map:',e);}}
 let ytChannelMap=loadYtChannelMap();
 function findTrackAndNode(trackId){
   for(const node of st.nodes){
@@ -2923,7 +2923,7 @@ function pauseYtQuota(hours){
 // ── Shared cross-user YouTube match cache (Supabase) ─────────
 // track_id (Discogs release id + tracklist position) and normalized
 // artist/label names are globally stable, not per-user — see
-// supabase/yt_video_cache.sql. A video resolved by ANY WaxTree user is
+// supabase/yt_video_cache.sql. A video resolved by ANY Waxtree user is
 // exactly as valid for the next person who reaches the same track, and
 // costs them zero YouTube quota to reuse. Read-through before ever
 // spending real quota; write-through the moment a local resolution
@@ -2981,11 +2981,11 @@ async function fetchSharedYtMatches(trackIds){
       }
     });
     if(changed){saveYtMatches(ytMatches);saveYtNoMatchAt();scheduleYtResolveRerender();}
-  }catch(e){console.warn('WaxTree: shared YouTube cache lookup failed:',e);}
+  }catch(e){console.warn('Waxtree: shared YouTube cache lookup failed:',e);}
 }
 function pushSharedYtMatch(trackId,videoId){
   sb.from('yt_video_matches').upsert({track_id:trackId,video_id:videoId||null},{onConflict:'track_id',ignoreDuplicates:true})
-    .then(({error})=>{if(error)console.warn('WaxTree: could not publish shared YouTube match:',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: could not publish shared YouTube match:',error);});
   // ignoreDuplicates above means an EXISTING row is never touched — right
   // for the first-writer-wins race between two auto-matches, but a re-check
   // of an expired (previous-day) no-match has to be able to land its
@@ -2996,7 +2996,7 @@ function pushSharedYtMatch(trackId,videoId){
   // what keeps this from ever downgrading someone else's real confirmed
   // match.
   sb.from('yt_video_matches').update({video_id:videoId||null,matched_at:new Date().toISOString()}).eq('track_id',trackId).is('video_id',null)
-    .then(({error})=>{if(error)console.warn('WaxTree: could not refresh shared YouTube no-match:',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: could not refresh shared YouTube no-match:',error);});
 }
 // A human pasting a real link is strictly better information than an
 // automated verdict, including a previous confirmed no-match — unlike
@@ -3006,7 +3006,7 @@ function pushSharedYtMatch(trackId,videoId){
 // overwrites whatever's there.
 function pushUserSubmittedYtMatch(trackId,videoId){
   sb.from('yt_video_matches').upsert({track_id:trackId,video_id:videoId},{onConflict:'track_id'})
-    .then(({error})=>{if(error)console.warn('WaxTree: could not publish user-submitted YouTube match:',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: could not publish user-submitted YouTube match:',error);});
 }
 // A human pasting a real link is also strictly-better TRAINING data, not
 // just a one-track fix — pushUserSubmittedYtMatch above already covers
@@ -3029,7 +3029,7 @@ async function pushYtMatchCorrection(trackId,videoId,title,artistName,labelName,
     track_id:trackId,video_id:videoId,title:title||null,artist_name:artistName||null,label_name:labelName||null,
     node_type:node?.type||null,node_discogs_id:node?.discogsId||null,
     correct_title:correctTitle,correct_channel:correctChannel,
-  }).then(({error})=>{if(error)console.warn('WaxTree: could not log YouTube match correction:',error);});
+  }).then(({error})=>{if(error)console.warn('Waxtree: could not log YouTube match correction:',error);});
 }
 // More permissive than getYtId() (which only handles the exact ?v= form
 // Discogs' own embedded video URIs use) — a manually pasted link is just
@@ -3056,7 +3056,7 @@ async function fetchSharedYtChannel(nameNorm){
 function pushSharedYtChannel(nameNorm,channelId){
   if(!nameNorm)return;
   sb.from('yt_channel_matches').upsert({name_norm:nameNorm,channel_id:channelId},{onConflict:'name_norm',ignoreDuplicates:true})
-    .then(({error})=>{if(error)console.warn('WaxTree: could not publish shared YouTube channel:',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: could not publish shared YouTube channel:',error);});
 }
 // Shared verification for one candidate video against a track — used by
 // every search attempt in resolveTrackVideoId below (quoted, normalized-
@@ -3152,7 +3152,7 @@ function resolveTrackVideoId(trackId,title,artistName,duration,labelName){
         const labelN=normalizeStr(labelName||'');
         const expectedSec=duration?parseDur(duration):0;
 
-        // Cheap path first: if a previous track (locally, or by ANY WaxTree
+        // Cheap path first: if a previous track (locally, or by ANY Waxtree
         // user via the shared cache) already confirmed this artist's or
         // label's channel, check their own uploads (~3 units, no
         // search.list quota spent) before ever paying for a search.
@@ -3185,7 +3185,7 @@ function resolveTrackVideoId(trackId,title,artistName,duration,labelName){
               // dropped/reordered words).
               hit=uploads.find(r=>!noEmbedIds.has(r.id)&&!invalidYtIds.has(r.id)&&bcOnlyMatches(titleN,normalizeStr(r.title||''))&&(!expectedSec||!r.durationSec||Math.abs(r.durationSec-expectedSec)<=8))||null;
             }catch(e){
-              console.warn('WaxTree: channel-uploads lookup failed, falling back to search for',title,e);
+              console.warn('Waxtree: channel-uploads lookup failed, falling back to search for',title,e);
             }
           }else if(spend==='burst')retryBurst=true;
         }
@@ -3284,7 +3284,7 @@ function resolveTrackVideoId(trackId,title,artistName,duration,labelName){
         result=attempted?(hit?hit.id:null):undefined;
       }
     }catch(e){
-      console.warn('WaxTree: YouTube auto-match failed for',title,e);
+      console.warn('Waxtree: YouTube auto-match failed for',title,e);
       result=undefined; // network/config issue — don't cache, retry on a later attempt
     }
     ytAutoMatchInFlight.delete(trackId);
@@ -3308,7 +3308,7 @@ function resolveTrackVideoId(trackId,title,artistName,duration,labelName){
     if(result===null)ytNoMatchAt[trackId]=Date.now();else delete ytNoMatchAt[trackId];
     saveYtNoMatchAt();
     saveYtMatches(ytMatches);
-    if(publishToShared)pushSharedYtMatch(trackId,result); // share with every other WaxTree user
+    if(publishToShared)pushSharedYtMatch(trackId,result); // share with every other Waxtree user
     if(result){
       // Persist onto the actual track object (same pattern resolveCoversInBackground
       // uses) so it survives being re-rendered elsewhere — play button state,
@@ -3381,7 +3381,7 @@ function createYtPlayer(){
     // the iframe's own src, and Chrome can reload that iframe on its own
     // (observed after a laptop wakes from a long system sleep/standby,
     // likely its media-resource reclamation for a backgrounded tab, not
-    // anything WaxTree's own JS does) without React or this function ever
+    // anything Waxtree's own JS does) without React or this function ever
     // running again. Confirmed live 2026-09-14: a track left sitting in
     // the mini player (playing OR already paused) started playing on its
     // own on wake, every time, with no click — src=...&autoplay=1 firing
@@ -3668,7 +3668,7 @@ function stripBio(t){return t.replace(/\[a\d*=([^\]]+)\]/g,'$1').replace(/\[l=([
 // assembled artist/label node), just for the raw Discogs request underneath
 // every dReq() call, search included. matchLibraryWithDiscogs() alone fires
 // thousands of these — one search per distinct local artist tag, most of
-// which turn up no Discogs match at all — and every WaxTree user with any
+// which turn up no Discogs match at all — and every Waxtree user with any
 // overlap in their local library (a shared artist, a shared "nobody has
 // this name") was redoing that exact search from scratch. See
 // supabase/discogs_search_cache.sql. Non-fatal on any failure, same as the
@@ -3702,7 +3702,7 @@ async function getSharedSearchCache(cacheKey){
 }
 function pushSharedSearchCache(cacheKey,data){
   sb.from('discogs_search_cache').upsert({cache_key:cacheKey,data,cached_at:new Date().toISOString()})
-    .then(({error})=>{if(error)console.warn('WaxTree: shared search cache push failed (non-fatal):',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: shared search cache push failed (non-fatal):',error);});
 }
 
 let rqN=0,rqW=Date.now();
@@ -3791,7 +3791,7 @@ async function dReqRaw(path,p={},_retry=0,opts={}){
   }
   if(!res.ok)throw new Error(`Discogs ${res.status}`);return res.json();
 }
-// Every Discogs response also goes to the shared WaxTree catalog
+// Every Discogs response also goes to the shared Waxtree catalog
 // (catalogWriter.js) — fire-and-forget, write-only for now, so it can never
 // slow down or change what this call returns.
 async function dReq(path,p={},opts={}){
@@ -3919,7 +3919,7 @@ async function sendContactMessage(kind,message){
     if(error)throw error;
     return{ok:true};
   }catch(e){
-    console.warn('WaxTree: contact message not sent:',e?.message||e);
+    console.warn('Waxtree: contact message not sent:',e?.message||e);
     return{ok:false,error:'It didn’t go through — please try again in a moment.'};
   }
 }
@@ -3952,7 +3952,7 @@ async function sendAccessRequest(limit){
     remember();
     return{ok:true};
   }catch(e){
-    console.warn('WaxTree: access request not sent:',e?.message||e);
+    console.warn('Waxtree: access request not sent:',e?.message||e);
     return{ok:false,error:'It didn’t go through — please try again in a moment.'};
   }
 }
@@ -4493,7 +4493,7 @@ async function mbFetch(url,_retry=0){
   if(gap<1100)await new Promise(r=>setTimeout(r,1100-gap));
   mbLast=Date.now();
   let res;
-  try{res=await fetch(url,{headers:{'User-Agent':'WaxTree/1.0 (luca.doots@gmail.com)'}});}
+  try{res=await fetch(url,{headers:{'User-Agent':'Waxtree/1.0 (luca.doots@gmail.com)'}});}
   catch(e){
     if(_retry<2){mbLast=0;await new Promise(r=>setTimeout(r,3000*(1+_retry)));return mbFetch(url,_retry+1);}
     throw e;
@@ -5011,9 +5011,9 @@ async function getSharedNodeCache(type,discogsId){
 // write can be missing those.
 function pushSharedNodeCache(type,discogsId,data){
   sb.from('discogs_node_cache').upsert({id:type+':'+discogsId,type,discogs_id:String(discogsId),data,cached_at:new Date().toISOString()})
-    .then(({error})=>{if(error)console.warn('WaxTree: shared node cache push failed (non-fatal):',error);});
+    .then(({error})=>{if(error)console.warn('Waxtree: shared node cache push failed (non-fatal):',error);});
 }
-// Sources, in order: this browser's cache → the shared WaxTree catalog
+// Sources, in order: this browser's cache → the shared Waxtree catalog
 // (catalogReader.js — whole node, no Discogs call) → the old shared node
 // cache → Discogs. On the Discogs path every release the catalog already
 // has is taken from there, so only missing releases cost a Discogs call.
@@ -5257,7 +5257,7 @@ const runCatalogRefresh=async()=>{
         ?await fetchLabelData(discogsId,()=>false,{fresh:true})
         :await fetchArtistData(discogsId,()=>false,false,{fresh:true});
       applyRefreshedNodeData(type,discogsId,nd);
-    }catch(e){console.warn('WaxTree: background refresh failed (non-fatal):',e?.message||e);}
+    }catch(e){console.warn('Waxtree: background refresh failed (non-fatal):',e?.message||e);}
   }
   catalogRefreshRunning=false;
 };
@@ -5474,7 +5474,7 @@ async function fetchHardwaxComment(ck,artist,title,catno){
     const titleNorm=normalizeStr(title);
     const artistNorm=normalizeStr(stripDiscogsSuffix(artist||''));
     // "Various Artists" (releaseArtist's own convention for a various-
-    // artists compilation, see ReleaseCard) is a WaxTree-internal display
+    // artists compilation, see ReleaseCard) is a Waxtree-internal display
     // string with no meaning on any of these sites' own catalogs — none
     // of them credit a release to literally "Various Artists", so an
     // artist check against it can never pass for one, even when their
@@ -5589,7 +5589,7 @@ function getHardwaxTracks(url){
   if(!hardwaxTracksInFlight.has(url))fetchHardwaxTracks(url);
   return undefined;
 }
-// A WaxTree track id is `${releaseId}-${discogsPosition}` (see
+// A Waxtree track id is `${releaseId}-${discogsPosition}` (see
 // buildTrackEntries) — position is never stored as its own field, so it's
 // pulled back out of the id itself. Sliced at the FIRST "-", not split,
 // so a position that itself legitimately contains one (Discogs uses
@@ -5709,7 +5709,7 @@ async function fetchYoyakuRelease(ck,artist,title,catno){
     const titleNorm=normalizeStr(title);
     const artistNorm=normalizeStr(stripDiscogsSuffix(artist||''));
     // "Various Artists" (releaseArtist's own convention for a various-
-    // artists compilation, see ReleaseCard) is a WaxTree-internal display
+    // artists compilation, see ReleaseCard) is a Waxtree-internal display
     // string with no meaning on any of these sites' own catalogs — none
     // of them credit a release to literally "Various Artists", so an
     // artist check against it can never pass for one, even when their
@@ -5822,7 +5822,7 @@ async function fetchDeejayRelease(ck,artist,title,catno){
     const titleNorm=normalizeStr(title);
     const artistNorm=normalizeStr(stripDiscogsSuffix(artist||''));
     // "Various Artists" (releaseArtist's own convention for a various-
-    // artists compilation, see ReleaseCard) is a WaxTree-internal display
+    // artists compilation, see ReleaseCard) is a Waxtree-internal display
     // string with no meaning on any of these sites' own catalogs — none
     // of them credit a release to literally "Various Artists", so an
     // artist check against it can never pass for one, even when their
@@ -5919,7 +5919,7 @@ async function fetchCloneRelease(ck,artist,title,catno,label){
     // catno string) — an exact catno hit is effectively unique on its
     // own, the same bar every one of these already trusts it at, so it
     // satisfies the match by itself. Otherwise: fuzzy title AND (various-
-    // artists, see the Hard Wax block's own note on that WaxTree-internal
+    // artists, see the Hard Wax block's own note on that Waxtree-internal
     // display string, OR fuzzy artist).
     const matches=r=>(!!catnoNorm&&normalizeStr(r.catno||'').replace(/\s+/g,'')===catnoNorm)||(bcOnlyMatches(titleNorm,normalizeStr(r.title))&&(artistNorm==='various artists'||bcOnlyArtistMatches(r.artist,artistNorm)));
     const runQuery=async body=>{
@@ -6595,7 +6595,7 @@ function searchResultRank(r,qNorm){
 // unrelated Bandcamp "Adrián Mills"; normalizeStr's accent-stripping
 // alone would make those two compare EQUAL. A safe merge needs a real
 // cross-reference (Discogs' own artist profile linking that Bandcamp
-// domain), which WaxTree already resolves — just downstream, once the
+// domain), which Waxtree already resolves — just downstream, once the
 // Discogs node is actually open (resolveBandcampCatalogUrl / the "only on
 // Bandcamp" section), where it can verify instead of guess from a name
 // alone in a results list.
@@ -6800,7 +6800,7 @@ async function scanFollowsForNewReleases(){
           const rd=await dReq(path,{per_page:'25',sort:'year',sort_order:'desc'});
           // Discogs' own /labels/{id}/releases (confirmed live 2026-09-19
           // against a real label) can list the SAME release id more than
-          // once in one page — not a WaxTree fetch bug, its response
+          // once in one page — not a Waxtree fetch bug, its response
           // genuinely repeats entries. Left undeduped, a repeated id could
           // surface as two identical "New release" cards (React even
           // warns about the duplicate key) for what's really one release.
@@ -6815,7 +6815,7 @@ async function scanFollowsForNewReleases(){
             if(mainOnly.length)rels=mainOnly;
           }
           return{f,key,rels};
-        }catch(e){console.warn('WaxTree: follow scan failed for',f.name,e);return{f,key,rels:null};}
+        }catch(e){console.warn('Waxtree: follow scan failed for',f.name,e);return{f,key,rels:null};}
       }));
       for(const{f,key,rels}of results){
         if(rels===null)continue;
@@ -6867,7 +6867,7 @@ async function scanFollowsForNewReleases(){
               discoveredTracks[track.id]=track; // so toggleLike/playlist can resolve it, same pattern Related Tracks uses
               found.push({track,followName:f.name,followType:f.type,followThumb:f.thumb,releaseTitle:rdFull.title||rel.title||'',followDiscogsId:f.discogs_id});
             }
-          }catch(e){console.warn('WaxTree: fetching new release detail failed for',f.name,e);}
+          }catch(e){console.warn('Waxtree: fetching new release detail failed for',f.name,e);}
         }
       }
       saveSt(); // persist known-ids progressively — a scan spans many batches, no reason to lose earlier progress if later ones fail
@@ -7051,10 +7051,10 @@ sb.auth.onAuthStateChange((event)=>{
   // a spurious event tied to a momentary refresh failure often has a
   // valid stored refresh token that a second attempt succeeds with. Only
   // redirect if that check also comes back empty.
-  console.warn('[WaxTree] SIGNED_OUT event received — verifying before redirecting to login');
+  console.warn('[Waxtree] SIGNED_OUT event received — verifying before redirecting to login');
   sb.auth.getSession().then(({data:{session}})=>{
-    if(session){console.warn('[WaxTree] SIGNED_OUT was spurious — session recovered, staying put');wtSession=session;return;}
-    console.warn('[WaxTree] SIGNED_OUT confirmed — no recoverable session, redirecting to login');
+    if(session){console.warn('[Waxtree] SIGNED_OUT was spurious — session recovered, staying put');wtSession=session;return;}
+    console.warn('[Waxtree] SIGNED_OUT confirmed — no recoverable session, redirecting to login');
     window.location.href='/login';
   });
 });

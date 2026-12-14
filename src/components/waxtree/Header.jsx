@@ -26,12 +26,12 @@ export const Header = ({ state, session, actions, onMenuClick }) => {
         data-tour="home"
         onClick={actions.showDashboard}
         title="Home"
-        aria-label="WaxTree home"
+        aria-label="Waxtree home"
         aria-current={state.view === 'dashboard' ? 'page' : undefined}
         className="flex shrink-0 items-center gap-3 rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/50 max-sm:gap-1.5"
       >
         <img className="h-10 w-10 object-contain max-sm:h-8 max-sm:w-8" src="/logo.svg" alt="" />
-        <span className="text-2xl font-bold text-primary max-sm:hidden">WaxTree</span>
+        <span className="text-2xl font-bold text-primary max-sm:hidden">Waxtree</span>
         <span className="self-end pb-1 text-[13px] font-medium text-muted-foreground/70 max-sm:hidden">Beta</span>
       </button>
       <ViewSwitch state={state} actions={actions} />

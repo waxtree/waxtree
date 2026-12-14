@@ -49,13 +49,13 @@ export const OnboardingGate = ({ state, session, actions }) => {
         <header className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/logo.svg" alt="" className="size-9 object-contain" />
-            <span className="text-lg font-bold tracking-tight">WaxTree</span>
+            <span className="text-lg font-bold tracking-tight">Waxtree</span>
           </div>
           <div className="flex items-center gap-4">
             {/* Only when editing an already-finished profile: every change is saved as it's made, so leaving is safe. */}
             {state.onboarding.redo && (
               <button type="button" onClick={() => actions.updateOnboarding({ redo: false })} className="text-xs font-semibold text-primary underline underline-offset-2 transition hover:opacity-80">
-                Back to WaxTree
+                Back to Waxtree
               </button>
             )}
             <span className="text-xs font-medium text-muted-foreground">Step {step + 1} of {STEP_IDS.length}</span>

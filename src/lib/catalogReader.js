@@ -1,4 +1,4 @@
-// Reads artist/label nodes back out of the shared WaxTree catalog
+// Reads artist/label nodes back out of the shared Waxtree catalog
 // (supabase/catalog_v1.sql), so a node someone has already opened loads for
 // everyone without going to Discogs.
 //
@@ -39,7 +39,7 @@ const withTimeout = (read) =>
     hasSession().then((ok) => (ok ? read() : null)),
     new Promise((resolve) => setTimeout(() => resolve(null), READ_TIMEOUT_MS)),
   ]).catch((error) => {
-    console.warn('WaxTree: catalog read failed, using Discogs instead:', error?.message || error);
+    console.warn('Waxtree: catalog read failed, using Discogs instead:', error?.message || error);
     return null;
   });
 const isStale = (iso) => !iso || Date.now() - new Date(iso).getTime() > STALE_AFTER_MS;

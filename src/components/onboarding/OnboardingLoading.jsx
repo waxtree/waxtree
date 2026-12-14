@@ -8,6 +8,6 @@ import { PlantLoader } from '@/components/waxtree/PlantLoader';
 export const OnboardingLoading = () => (
   <div className={`${lightScope} relative flex min-h-dvh items-center justify-center bg-white text-foreground`}>
     <OnboardingBackdrop />
-    <div className="relative"><PlantLoader label="Getting WaxTree ready…" /></div>
+    <div className="relative"><PlantLoader label="Getting Waxtree ready…" /></div>
   </div>
 );

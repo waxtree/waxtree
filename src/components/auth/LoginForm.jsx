@@ -24,7 +24,7 @@ export const LoginForm = ({ admin = false }) => {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Log in — WaxTree';
+    document.title = 'Log in — Waxtree';
     clearApiCacheIfNearQuota();
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) window.location.href = getRedirectTarget();

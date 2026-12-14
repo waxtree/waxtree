@@ -51,7 +51,7 @@ export const pickTourArtist = state => {
 export const TOUR_STEPS = [
   {
     id: 'welcome',
-    title: 'Welcome to WaxTree',
+    title: 'Welcome to Waxtree',
     body: 'A short tour: the main buttons, your first real dig (artist → label → artist), then where your likes, playlists and settings live. You can skip it, but it’s worth it.',
     onEnter: ({ actions }) => actions.showDashboard(),
   },
@@ -59,7 +59,7 @@ export const TOUR_STEPS = [
     id: 'home',
     target: () => '[data-tour="home"]',
     title: 'Home',
-    body: 'This is Home: fresh picks every day, tuned to your taste. Click Dashboard (or the WaxTree logo) any time to come back here.',
+    body: 'This is Home: fresh picks every day, tuned to your taste. Click Dashboard (or the Waxtree logo) any time to come back here.',
   },
   {
     id: 'dashboard',
@@ -77,7 +77,7 @@ export const TOUR_STEPS = [
     id: 'dig-start',
     requiresArtist: true,
     title: 'Now, a real dig',
-    body: ctx => `WaxTree is built on one move: follow the label, then its artists, then their labels… Let’s start from ${ctx.artist.name}, one of your favourites.`,
+    body: ctx => `Waxtree is built on one move: follow the label, then its artists, then their labels… Let’s start from ${ctx.artist.name}, one of your favourites.`,
     primary: {
       label: ctx => `Open ${ctx.artist.name}`,
       run: ({ actions, state, ctx }) => {
@@ -144,7 +144,7 @@ export const TOUR_STEPS = [
   {
     id: 'loop',
     target: () => '[data-tour="sidebar"]',
-    title: 'That’s the WaxTree loop',
+    title: 'That’s the Waxtree loop',
     body: 'Artist → label → artist → label… Every jump grows your tree, and the trail is also shown above the page, so you never lose your way back. The tabs on top keep separate digs on separate branches.',
     onEnter: openSidebar,
   },
@@ -152,7 +152,7 @@ export const TOUR_STEPS = [
     id: 'track-actions',
     target: () => '[data-tour="track-actions"]',
     title: 'Play anything',
-    body: 'Every track has a Play button: WaxTree finds a playable source for it — Bandcamp, Deezer, YouTube or a record store’s preview.',
+    body: 'Every track has a Play button: Waxtree finds a playable source for it — Bandcamp, Deezer, YouTube or a record store’s preview.',
   },
   {
     id: 'like',

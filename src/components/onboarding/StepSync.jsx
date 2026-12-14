@@ -47,7 +47,7 @@ export const StepSync = ({ state, session, actions }) => {
       <StepHeading
         eyebrow="Sync"
         title="Sync your music library & Discogs"
-        subtitle="This is how WaxTree learns what you already own. It lets us tag it while you dig and spend your time on music that's new to you."
+        subtitle="This is how Waxtree learns what you already own. It lets us tag it while you dig and spend your time on music that's new to you."
       />
 
       <section className="rounded-2xl border border-border bg-white p-4">
@@ -57,7 +57,7 @@ export const StepSync = ({ state, session, actions }) => {
           <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">Required</span>
         </div>
         <p className="text-[13px] leading-5 text-muted-foreground">
-          Your files are read right here in your browser — they never leave your computer. WaxTree only keeps track titles and artists.
+          Your files are read right here in your browser — they never leave your computer. Waxtree only keeps track titles and artists.
         </p>
 
         {linked && (
@@ -67,8 +67,8 @@ export const StepSync = ({ state, session, actions }) => {
               <strong className="block">{trackCount.toLocaleString()} tracks linked — all good.</strong>
               <span className="text-muted-foreground">
                 {matching
-                  ? `WaxTree is matching your library with online releases (${state.libraryMatchProgress.done} / ${state.libraryMatchProgress.total} artists checked). This keeps running in the background, even if you carry on. `
-                  : 'WaxTree matches your library with online releases in the background. '}
+                  ? `Waxtree is matching your library with online releases (${state.libraryMatchProgress.done} / ${state.libraryMatchProgress.total} artists checked). This keeps running in the background, even if you carry on. `
+                  : 'Waxtree matches your library with online releases in the background. '}
                 We'll remind you to rescan every 14 days, and you can rescan any time from Settings.
               </span>
             </div>
@@ -109,7 +109,7 @@ export const StepSync = ({ state, session, actions }) => {
           <strong className="text-sm text-foreground">Your Discogs account</strong>
           <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">Optional</span>
         </div>
-        <p className="text-[13px] leading-5 text-muted-foreground">Bring in your collection and wantlist so WaxTree knows your vinyl too.</p>
+        <p className="text-[13px] leading-5 text-muted-foreground">Bring in your collection and wantlist so Waxtree knows your vinyl too.</p>
         {state.discogsUser ? (
           <p className="mt-3 flex items-center gap-2 text-[13px] text-foreground">
             <CheckCircle2 className="size-4 text-primary" aria-hidden="true" /> Connected as <strong>@{state.discogsUser}</strong>

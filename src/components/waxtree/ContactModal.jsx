@@ -11,7 +11,7 @@ const KINDS = [
 const MAX_LENGTH = 4000;
 
 // "Contact us" from the profile menu: a kind and a message, sent to the
-// WaxTree team's back office. The sender's account comes along automatically.
+// Waxtree team's back office. The sender's account comes along automatically.
 export const ContactModal = ({ actions }) => {
   const [kind, setKind] = useState('idea');
   const [message, setMessage] = useState('');
@@ -38,7 +38,7 @@ export const ContactModal = ({ actions }) => {
 
   const sending = status.state === 'sending';
   return (
-    <Modal title="Contact us" close={close} maxWidth="480px" subtitle="Found a bug, have an idea, or a question? Write to the WaxTree team — your account email comes along, so we can reply.">
+    <Modal title="Contact us" close={close} maxWidth="480px" subtitle="Found a bug, have an idea, or a question? Write to the Waxtree team — your account email comes along, so we can reply.">
       <div role="radiogroup" aria-label="What is it about?" className="mb-3 flex flex-wrap gap-1.5">
         {KINDS.map(([value, label]) => (
           <button

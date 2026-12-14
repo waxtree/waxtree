@@ -28,7 +28,7 @@ export const RegisterForm = () => {
   const [sentTo, setSentTo] = useState('');
 
   useEffect(() => {
-    document.title = 'Create your account — WaxTree';
+    document.title = 'Create your account — Waxtree';
     void supabase.auth.getSession().then(({ data }) => { if (data.session) window.location.href = '/app'; });
   }, []);
 

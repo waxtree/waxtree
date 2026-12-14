@@ -23,7 +23,7 @@ export const StepFavorites = ({ kind, state, actions }) => {
         title={isLabel ? 'Your favourite labels' : 'Your favourite artists'}
         subtitle={isLabel
           ? `Same idea, now for labels. Add at least ${min} — from Discogs or Bandcamp.`
-          : `Search any artist, from Discogs or Bandcamp. Add at least ${min} — the more you add, the better WaxTree gets to know you.`}
+          : `Search any artist, from Discogs or Bandcamp. Add at least ${min} — the more you add, the better Waxtree gets to know you.`}
       />
       <FavoritePicker
         kind={kind}

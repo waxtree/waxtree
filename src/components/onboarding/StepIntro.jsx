@@ -12,7 +12,7 @@ export const StepIntro = () => (
   <>
     <StepHeading
       title="Now tell us more about you and your music taste"
-      subtitle="A few quick questions. Your answers help WaxTree build a recommendation engine that is personal to you — what it suggests, how deep it digs, and how often."
+      subtitle="A few quick questions. Your answers help Waxtree build a recommendation engine that is personal to you — what it suggests, how deep it digs, and how often."
     />
     <ul className="flex flex-col gap-2.5">
       {COMING_UP.map(({ icon: Icon, label }) => (

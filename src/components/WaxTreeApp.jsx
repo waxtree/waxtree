@@ -336,7 +336,7 @@ const LibrariesModal = ({ state, actions }) => {
 
       {state.librariesTab === 'sync' ? (
         <div className="py-3">
-          {state.welcomeSyncIntro && <div className="mb-4 rounded-lg bg-primary/10 p-3"><strong className="block text-[13px]">Welcome to WaxTree!</strong><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Add your music by linking your local folder and connecting your Discogs account below. Matching tracks will be tagged while you dig.</p></div>}
+          {state.welcomeSyncIntro && <div className="mb-4 rounded-lg bg-primary/10 p-3"><strong className="block text-[13px]">Welcome to Waxtree!</strong><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Add your music by linking your local folder and connecting your Discogs account below. Matching tracks will be tagged while you dig.</p></div>}
           <p className="mb-4 text-[12px] text-muted-foreground">Connect your music sources — matching tracks get tagged while you dig.</p>
 
           <SectionHeader title="💾 Local Music Folder" />
