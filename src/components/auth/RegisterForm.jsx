@@ -99,7 +99,7 @@ export const RegisterForm = () => {
       <form onSubmit={submit} noValidate className="flex w-full flex-col items-center">
         <AuthField
           id="register-username" label="Username" size="tall" className="mt-5"
-          type="text" autoComplete="username" required maxLength={32} placeholder="e.g. dubdigger"
+          type="text" autoComplete="nickname" required maxLength={32} placeholder="e.g. dubdigger"
           value={values.username} onChange={update('username')}
           invalid={!!errors.username} message={errors.username}
         />

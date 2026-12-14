@@ -1,5 +1,11 @@
 import { authErrorText } from '@/lib/authUi';
 
+// Browser autofill paints its own (light blue, square) background on the
+// input; an inset shadow in the pill's colour covers it, and the rounded
+// corners keep it inside the pill. Both spellings of the selector, for
+// Safari and older Chrome.
+const AUTOFILL = 'autofill:shadow-[inset_0_0_0_1000px_#E9FDD5] autofill:[-webkit-text-fill-color:#0f4d33] [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#E9FDD5] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f4d33]';
+
 // One labelled pill input of the auth screens. `size` follows the mockups:
 // 'compact' (login/reset: 48px, 17px label) or 'tall' (register: 46px,
 // 15px label). Pass `reveal` ({ shown, onToggle }) for a Show/Hide button
@@ -19,7 +25,7 @@ export const AuthField = ({ id, label, size = 'compact', invalid = false, messag
           id={id}
           aria-invalid={invalid || undefined}
           aria-describedby={messageId}
-          className={`min-w-0 flex-1 border-none bg-transparent pl-[22px] text-base font-bold text-[#0f4d33] outline-none placeholder:font-normal placeholder:text-[rgba(15,77,51,.45)] ${tall ? 'h-[43px]' : 'h-[45px]'} ${reveal ? 'pr-[70px]' : 'pr-[22px]'}`}
+          className={`min-w-0 flex-1 rounded-full border-none bg-transparent pl-[22px] ${AUTOFILL} text-base font-bold text-[#0f4d33] outline-none placeholder:font-normal placeholder:text-[rgba(15,77,51,.45)] ${tall ? 'h-[43px]' : 'h-[45px]'} ${reveal ? 'pr-[70px]' : 'pr-[22px]'}`}
           {...inputProps}
           type={reveal ? (reveal.shown ? 'text' : 'password') : inputProps.type}
         />
