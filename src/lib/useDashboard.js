@@ -11,8 +11,10 @@ import { mapLimit } from '@/lib/mapLimit';
 // One key, holding only the finished strings (a few dozen compact records),
 // never the raw 100-release search pages — localStorage quota has bitten this
 // app before. Valid for the rest of the local day and for the same taste.
-const CACHE_KEY = 'wt-dash-v3';
-const LEGACY_CACHE_KEYS = ['wt-dash-v1', 'wt-dash-v2'];
+const CACHE_KEY = 'wt-dash-v4';
+// Older keys, dropped on the next write (v3 held the short-lived genre
+// "New releases" row).
+const LEGACY_CACHE_KEYS = ['wt-dash-v1', 'wt-dash-v2', 'wt-dash-v3'];
 const FETCH_LANES = 2;
 const PROBE_LIMIT = 6;
 // A string with fewer records than this isn't worth a row (a thin sample, or
@@ -191,7 +193,6 @@ export const useDashboard = (state, actions) => {
         knownStyles: actions.exploreStyles,
         rand,
         year: new Date().getFullYear(),
-        month: new Date().getMonth(),
       });
       const plans = recipes.map(recipe => planRecipe(recipe, rand));
       setRows(recipes.map(skeleton));

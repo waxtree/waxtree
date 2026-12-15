@@ -144,8 +144,6 @@ export const pickForRow = (pool, context) => {
     if (used.ids.has(item.id) || (item.master && used.masters.has(item.master))) return false;
     if (owned.ids.has(item.id) || (item.master && owned.masters.has(item.master)) || listened.has(`gy-${item.id}`)) return false;
     if (mode !== 'fresh' && item.have + item.want < MIN_FOOTPRINT) return false;
-    // A repress or reissue carries this year's date but isn't new music.
-    if (mode === 'fresh' && item.reissue) return false;
     if (excludeNeighbours && mode === 'depth' && isNeighbour(item, neighbourhood)) return false;
     return true;
   });

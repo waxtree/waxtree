@@ -4248,7 +4248,7 @@ async function searchDashboardReleases(params){
     results:(data.results||[]).map(r=>({
       id:r.id,title:r.title,thumb:r.thumb||null,year:parseInt(r.year,10)||null,
       label:(r.label||[])[0]||null,labels:(r.label||[]).slice(0,3),styles:(r.style||[]).slice(0,4),
-      format:(r.formats||[])[0]?.name||null,reissue:[...(r.format||[]),...(r.formats||[]).flatMap(f=>f.descriptions||[])].some(d=>/reissue|repress|remaster/i.test(d)),have:r.community?.have||0,want:r.community?.want||0,master:r.master_id||0,
+      format:(r.formats||[])[0]?.name||null,have:r.community?.have||0,want:r.community?.want||0,master:r.master_id||0,
     })),
   };
 }
