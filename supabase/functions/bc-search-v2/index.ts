@@ -102,14 +102,16 @@ const fetchPageTitle = async (url: string): Promise<string | null> => {
 
 type Candidate = { url: string; title: string };
 
-const serperSearch = async (query: string, key: string): Promise<Candidate[]> => {
+// Pushes Serper's HTTP status on failure, so a dead key or spent credits
+// shows up in the debug trail instead of looking like "no match".
+const serperSearch = async (query: string, key: string, debug: string[]): Promise<Candidate[]> => {
   try {
     const res = await fetch('https://google.serper.dev/search', {
       method: 'POST',
       headers: { 'X-API-KEY': key, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ q: query, num: 10, hl: 'en' }),
     });
-    if (!res.ok) return [];
+    if (!res.ok) { debug.push(`serper HTTP ${res.status}`); return []; }
     const data = await res.json();
     return ((data?.organic || []) as Array<{ link?: string; title?: string }>).filter(result => result.link).map(result => ({ url: result.link as string, title: result.title || '' }));
   } catch {
@@ -196,7 +198,7 @@ Deno.serve(async (req: Request) => {
     const name = artistName || labelName;
     const serperKey = Deno.env.get('SERPER_API_KEY') || '';
     if (serperKey) {
-      const url = await verifyCandidates(await serperSearch(`${name} ${releaseTitle} site:bandcamp.com`, serperKey), wanted, debug);
+      const url = await verifyCandidates(await serperSearch(`${name} ${releaseTitle} site:bandcamp.com`, serperKey, debug), wanted, debug);
       debug.push(`google: ${url || 'no match'}`);
       if (url) return respond({ tracks: found(url), debug });
     }
