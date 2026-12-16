@@ -75,7 +75,7 @@ export const Content = ({ state, actions }) => {
             // What this act is known for, from its own loaded catalog: the
             // top two as the headline, the rest after a plain "also".
             <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <GenreList genres={genreFocusPrimary.map(({ genre }) => genre)} actions={actions} className="font-medium" />
+              <GenreList genres={genreFocusPrimary.map(({ genre }) => genre)} actions={actions} size="md" />
               {genreFocusSecondary.length > 0 && (
                 <>
                   <span className="text-muted-foreground">also</span>

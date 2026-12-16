@@ -9,6 +9,14 @@ export const buttonPrimary = 'inline-flex items-center justify-center gap-1.5 ro
 export const chipLink = 'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[13px] text-foreground transition-colors hover:border-primary/40 hover:bg-secondary disabled:opacity-50';
 export const textLinkBase = 'inline-flex items-center gap-0.5 rounded-sm text-[13px] underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-50';
 export const textLink = `${textLinkBase} text-muted-foreground`;
+// Outbound pill (Bandcamp, Beatport, Discogs): a rounded, outlined target the
+// thumb can find, like the pre-redesign store pills. Colour at the call site.
+export const pillLink = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50';
+export const pillLinkNeutral = `${pillLink} border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary`;
+// Genre pill, tinted by the genre's own colour (set as --genre on the
+// element). The text is the colour darkened on the light theme and lifted
+// on the dark one, so every genre stays readable on both.
+export const genrePill = 'inline-flex items-center whitespace-nowrap rounded-full border border-(--genre)/45 bg-(--genre)/12 font-semibold text-[color-mix(in_oklab,var(--genre)_82%,black)] dark:border-(--genre)/60 dark:bg-(--genre)/25 dark:text-[color-mix(in_oklab,var(--genre)_45%,white)]';
 export const modalInput = 'w-full rounded-md border border-border bg-card px-3 py-2 text-[13px] outline-none focus:border-primary';
 
 // Re-points the shadcn tokens at the light brand palette for everything

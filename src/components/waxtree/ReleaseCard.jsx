@@ -4,7 +4,7 @@ import { GenreList } from '@/components/waxtree/GenreList';
 import { StoreButton } from '@/components/waxtree/StoreButton';
 import { TrackRow } from '@/components/waxtree/TrackRow';
 import { useDismiss } from '@/lib/useDismiss';
-import { textLink } from '@/lib/waxtreeUi';
+import { pillLinkNeutral } from '@/lib/waxtreeUi';
 
 // The release's way deeper: its label (highlighted when it's the obvious next
 // step) or one of its artists. Same shape as every other secondary button.
@@ -109,7 +109,7 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
       <div className="min-w-0 pt-0.5">
         <h3 className="font-heading text-base font-bold leading-snug">{releaseTitle}</h3>
         {yearLabel && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{yearLabel}</p>}
-        {genres.length > 0 && <GenreList genres={genres} actions={actions} muted className="mt-2 text-xs" />}
+        {genres.length > 0 && <GenreList genres={genres} actions={actions} className="mt-2" />}
         {hardwax && (
           <p className="mt-2.5 text-[13px] italic leading-5 text-foreground/75">
             “{hardwax.comment}” <a href={hardwax.url} target="_blank" rel="noreferrer" className="whitespace-nowrap rounded-sm not-italic text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Hard Wax</a>
@@ -133,10 +133,10 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
               )}
             </div>
           )}
-          <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <StoreButton source="bc" directUrl={bandcampDirect} artistProfileUrl={actions.getBandcampArtistUrl(node.id)} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} isLabel={isLabel} actions={actions} />
             <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} isLabel={isLabel} actions={actions} />
-            {first.discogsUrl && !digitalOnly && <a href={first.discogsUrl} target="_blank" rel="noreferrer" className={textLink}>Discogs<ArrowUpRight aria-hidden="true" className="size-3" /></a>}
+            {first.discogsUrl && !digitalOnly && <a href={first.discogsUrl} target="_blank" rel="noreferrer" className={pillLinkNeutral}>Discogs<ArrowUpRight aria-hidden="true" className="size-3" /></a>}
           </div>
         </div>
       </div>
