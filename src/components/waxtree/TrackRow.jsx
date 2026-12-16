@@ -1,8 +1,9 @@
-import { Headphones, Heart, MoreHorizontal, Play, Tag } from 'lucide-react';
+import { Check, Headphones, Heart, MoreHorizontal, Play, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
 import { useAudioPreviewSource } from '@/lib/useAudioPreviewSource';
 import { useDismiss } from '@/lib/useDismiss';
+import { markerPill } from '@/lib/waxtreeUi';
 
 export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, playlistOpen, setPlaylistOpen, hardwaxUrl, releaseArtist, releaseTitle, releaseLabel, catno, trackIndex, releaseTrackCount }) => {
   const artist = isLabel ? track.label : (track.trackArtistName || track.releaseArtistName || node.name);
@@ -28,13 +29,13 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
     ? track.label.split(',').map(value => value.trim()).filter(value => value && actions.normalizeStr(value) !== actions.normalizeStr(primaryArtist))
     : [];
 
-  // Small markers in words, not boxed uppercase badges: what you own, what
-  // you want, what you've heard. Each keeps one quiet colour of its own.
+  // Small pill markers: what you own, what you want, what you've heard. Each
+  // keeps one colour of its own; Heard is the brand lime with a check.
   const markers = [
-    owned && { key: 'owned', text: 'In your library', className: 'text-primary' },
-    actions.inDiscogsCollection(track) && { key: 'collection', text: 'In collection', className: 'text-[#8A5A12] dark:text-[#E2B064]' },
-    actions.inDiscogsWantlist(track) && { key: 'wantlist', text: 'Wantlist', className: 'text-[#2F4F6E] dark:text-[#9DB8D6]' },
-    state.listens[track.id]?.badged && { key: 'heard', text: 'Heard', className: 'text-muted-foreground' },
+    owned && { key: 'owned', text: 'In your library', className: 'border-primary/40 bg-primary/10 text-primary' },
+    actions.inDiscogsCollection(track) && { key: 'collection', text: 'In collection', className: 'border-[#8A5A12]/40 bg-[#8A5A12]/10 text-[#8A5A12] dark:border-[#E2B064]/45 dark:bg-[#E2B064]/12 dark:text-[#E2B064]' },
+    actions.inDiscogsWantlist(track) && { key: 'wantlist', text: 'Wantlist', className: 'border-[#2F4F6E]/40 bg-[#2F4F6E]/10 text-[#2F4F6E] dark:border-[#9DB8D6]/45 dark:bg-[#9DB8D6]/12 dark:text-[#9DB8D6]' },
+    state.listens[track.id]?.badged && { key: 'heard', text: 'Heard', icon: true, className: 'border-accent-foreground/25 bg-accent/70 text-accent-foreground dark:border-accent/40 dark:bg-accent/15 dark:text-accent' },
   ].filter(Boolean);
   const iconButton = 'flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-card focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
@@ -57,7 +58,7 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
         {track.title}
         {featuring.length > 0 && <span className="text-muted-foreground"> with {featuring.join(', ')}</span>}
       </span>
-      {markers.map(marker => <span key={marker.key} className={`shrink-0 whitespace-nowrap text-xs font-medium ${marker.className}`}>{marker.text}</span>)}
+      {markers.map(marker => <span key={marker.key} className={`${markerPill} ${marker.className}`}>{marker.icon && <Check aria-hidden="true" className="size-3" />}{marker.text}</span>)}
       <span className="ml-auto flex shrink-0 items-center gap-0.5">
         {track.bpm && <span className="mr-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{track.bpm} bpm</span>}
         {track.duration && <span className="mr-1.5 min-w-[2.25rem] text-right text-[13px] tabular-nums text-muted-foreground">{track.duration}</span>}

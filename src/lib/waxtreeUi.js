@@ -13,6 +13,9 @@ export const textLink = `${textLinkBase} text-muted-foreground`;
 // thumb can find, like the pre-redesign store pills. Colour at the call site.
 export const pillLink = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50';
 export const pillLinkNeutral = `${pillLink} border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary`;
+// Track marker pill (In your library, In collection, Wantlist, Heard); the
+// tone is set per marker in TrackRow.
+export const markerPill = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-semibold leading-4';
 // Genre pill, tinted by the genre's own colour (set as --genre on the
 // element). The text is the colour darkened on the light theme and lifted
 // on the dark one, so every genre stays readable on both.
