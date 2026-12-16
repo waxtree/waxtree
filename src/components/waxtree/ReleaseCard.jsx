@@ -69,13 +69,11 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
   const releaseArtist = isLabel ? (variousArtists ? 'Various Artists' : first.label) : node.name;
   const releaseLabel = isLabel ? node.name : first.label;
   const hardwax = actions.getHardwaxComment(releaseArtist, releaseTitle, first.catno);
-  const beatportDirect = actions.getBeatportDirect(releaseArtist, releaseLabel, releaseTitle);
-  // findBcMatch is cheap (already-fetched bulk catalog for THIS artist
-  // node, just a local scan) but only ever covers that one artist's own
-  // Bandcamp page — getBandcampDirect is the fallback for a release
-  // that's actually hosted elsewhere (a co-artist's page, or the label's),
-  // same gap getBeatportDirect exists to close for Beatport.
-  const bandcampDirect = actions.findBcMatch(node.id, releaseTitle) || tracks.map(track => actions.findBcMatch(node.id, track.title)).find(Boolean) || actions.getBandcampDirect(releaseArtist, releaseLabel, releaseTitle);
+  // The node's own Bandcamp page as Discogs lists it: a release on that
+  // storefront counts even when Bandcamp credits it differently.
+  const knownBandUrl = node.data?.bandcampUrl || null;
+  const beatportDirect = actions.getBeatportDirect(releaseArtist, releaseLabel, releaseTitle, first.catno);
+  const bandcampDirect = actions.getBandcampDirect(releaseArtist, releaseLabel, releaseTitle, first.catno, knownBandUrl);
 
   const exploreItem = item => {
     // From the dashboard (foregroundExplore) Explore must open the node and switch to digging;
@@ -134,8 +132,8 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
-            <StoreButton source="bc" directUrl={bandcampDirect} artistProfileUrl={actions.getBandcampArtistUrl(node.id)} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} isLabel={isLabel} actions={actions} />
-            <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} isLabel={isLabel} actions={actions} />
+            <StoreButton source="bc" directUrl={bandcampDirect} artistProfileUrl={actions.getBandcampArtistUrl(node.id)} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} catno={first.catno} knownBandUrl={knownBandUrl} actions={actions} />
+            <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} catno={first.catno} actions={actions} />
             {first.discogsUrl && !digitalOnly && <a href={first.discogsUrl} target="_blank" rel="noreferrer" className={pillLinkNeutral}>Discogs<ArrowUpRight aria-hidden="true" className="size-3" /></a>}
           </div>
         </div>

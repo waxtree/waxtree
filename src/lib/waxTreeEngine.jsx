@@ -5353,9 +5353,9 @@ function getBandcampArtistUrl(nodeId){
   return bcCacheMap[nodeId]?.tracks?.[0]?.url||null;
 }
 
-// Deliberately more permissive than findBcMatch's own 0.5 threshold above
-// (which picks ONE specific link to open — a wrong pick there is a bad
-// button click). Here a false "no match" is what creates a false
+// Deliberately more permissive than the store buttons' own matching
+// (bc-search-v2 picks ONE specific link to open — a wrong pick there is a
+// bad button click). Here a false "no match" is what creates a false
 // positive ("only on Bandcamp" for a release that's really just worded
 // differently between the two sites — "EP" suffix, remix credit, etc.),
 // so this errs toward finding a match rather than toward precision.
@@ -6712,38 +6712,6 @@ function applyFilters(tracks){
 }
 
 // ── DOM helpers ────────────────────────────────────────────
-function findBcMatch(parentNodeId,title){
-  const bc=bcCacheMap[parentNodeId];
-  if(!bc||!bc.tracks.length)return null;
-  // Aggressive normalization: lowercase, keep only letters/digits/spaces
-  const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-  const t=norm(title);
-  if(!t)return null;
-  const tWords=t.split(' ').filter(w=>w.length>1);
-
-  let bestScore=0,bestUrl=null;
-  for(const r of bc.tracks){
-    if(!r.url||!r.title)continue;
-    const bt=norm(r.title);
-    // 1. Exact
-    if(bt===t)return r.url;
-    // 2. One contains the other → score by length ratio
-    if(bt.includes(t)||t.includes(bt)){
-      const sc=Math.min(t.length,bt.length)/Math.max(t.length,bt.length);
-      if(sc>bestScore){bestScore=sc;bestUrl=r.url;}
-      continue;
-    }
-    // 3. Word overlap → score = overlap / max(tWords, btWords)
-    const btWords=bt.split(' ').filter(w=>w.length>1);
-    const overlap=tWords.filter(w=>btWords.includes(w)).length;
-    if(tWords.length>0&&btWords.length>0){
-      const sc=overlap/Math.max(tWords.length,btWords.length);
-      if(sc>=0.5&&sc>bestScore){bestScore=sc;bestUrl=r.url;}
-    }
-  }
-  return bestScore>=0.5?bestUrl:null;
-}
-
 // ── Follow ──────────────────────────────────────────────────
 function loadFollows(){}
 // A Bandcamp-backed node (see project_waxtree_bandcamp_catalog) has no
@@ -7050,17 +7018,25 @@ function logQueue(track,node){
   logEvent('queue',{track_id:track.id,title:track.title,artist:track.artistName,genre:track.genre||null,year:track.year||null,
     node_type:node?.type||null,node_discogs_id:node?.discogsId||null,node_name:node?.name||null});
 }
-async function resolveStoreUrl(source,{isLabel,artist,label,title}){
+// On click, when no confirmed page is known yet. The fallback search uses
+// "artist title", not the title alone: a bare EP title finds every release
+// with that name, the artist next to it lands the right one in the first
+// results (reported 2026-12-16 for Beatport). A release the proactive
+// check already searched without a match goes straight to that search.
+async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl}){
+  const who=(!artist||/^various( artists)?$/i.test(artist.trim()))?(label||''):artist;
+  const query=encodeURIComponent(`${who} ${title}`.trim());
   const fallback=source==='bc'
-    ?`https://bandcamp.com/search?q=${encodeURIComponent(title)}&item_type=a`
-    :`https://www.beatport.com/search?q=${encodeURIComponent(title)}`;
-  const body={artist:isLabel?(artist||''):artist,label:isLabel?label:(label||''),title,release:title};
+    ?`https://bandcamp.com/search?q=${query}&item_type=a`
+    :`https://www.beatport.com/search?q=${query}`;
+  const ck=source==='bc'?bandcampCacheKey(artist,label,title,catno):beatportCacheKey(artist,label,title,catno);
+  if(lsGet(ck)===false)return fallback;
   try{
-    const{data}=await sb.functions.invoke(source==='bc'?'bc-search':'bp-search',{body});
+    const{data}=await sb.functions.invoke(source==='bc'?'bc-search-v2':'bp-search-v2',{body:{artist,label,title,catno,knownBandUrl}});
     return data?.tracks?.[0]?.url||fallback;
   }catch(error){console.error(`[${source.toUpperCase()} error]`,error?.message||error);return fallback;}
 }
-// The Bandcamp store button already highlights itself when findBcMatch
+// The Bandcamp store button already highlights itself when bc-search
 // found a real, cross-verified release URL (see ReleaseCard's own
 // bandcampDirect) — Beatport had no equivalent: its button always looked
 // the same whether the click was about to land on the exact release or
@@ -7076,13 +7052,16 @@ async function resolveStoreUrl(source,{isLabel,artist,label,title}){
 // affordable by caching hard: 30 days (lsGet/lsSet's own CT2_TTL_MS), so
 // a given release is only ever searched once per browser per month.
 const beatportInFlight=new Set();
-function beatportCacheKey(artist,label,title){
-  return 'bp:v1:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'');
+// v2 (2026-12-16): bp-search-v2 verifies each candidate's title and
+// credits instead of trusting the first Beatport link, so v1 entries (some
+// of them another release by the same artist) are re-checked once.
+function beatportCacheKey(artist,label,title,catno){
+  return 'bp:v2:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
 }
-async function fetchBeatportDirect(ck,artist,label,title){
+async function fetchBeatportDirect(ck,artist,label,title,catno){
   beatportInFlight.add(ck);
   try{
-    const{data,error}=await sb.functions.invoke('bp-search',{body:{artist,label,title,release:title}});
+    const{data,error}=await sb.functions.invoke('bp-search-v2',{body:{artist,label,title,catno}});
     if(error)throw new Error(error.message);
     const url=data?.tracks?.[0]?.url||null;
     lsSet(ck,url||false); // lsGet/lsSet can't store a bare null — false means "checked, nothing found", same convention as getResolvedRemixArtist
@@ -7096,31 +7075,21 @@ async function fetchBeatportDirect(ck,artist,label,title){
 }
 // Synchronous cache lookup for use inside ReleaseCard's render — same
 // self-triggering pattern as getResolvedRemixArtist/getHardwaxComment.
-function getBeatportDirect(artist,label,title){
+function getBeatportDirect(artist,label,title,catno){
   if(!title||(!artist&&!label))return null;
-  const ck=beatportCacheKey(artist,label,title);
+  const ck=beatportCacheKey(artist,label,title,catno);
   const cached=lsGet(ck);
   if(cached!==null)return cached||null; // false -> null
-  if(!beatportInFlight.has(ck))fetchBeatportDirect(ck,artist,label,title);
+  if(!beatportInFlight.has(ck))fetchBeatportDirect(ck,artist,label,title,catno);
   return null; // still checking — the button just shows its plain, non-highlighted state until this resolves and rr() re-renders
 }
-// findBcMatch (ReleaseCard's own bandcampDirect) only ever checks ONE
-// artist's own Bandcamp catalog — whichever artist node bcCacheMap was
-// bulk-fetched for — so a multi-artist collab release hosted under the
-// OTHER credited artist's Bandcamp page (or under the label's own page)
-// is invisible to it no matter how good the local fuzzy matching is, even
-// though clicking the button still finds it fine (resolveStoreUrl's
-// on-click bc-search call checks BOTH artist and label, same as
-// bp-search does for Beatport). Confirmed live 2026-08-27: "Malin Genie,
-// Frits Wentink - Demiurge EP", browsed from Malin Genie's own node —
-// findBcMatch comes back empty (fritswentink.bandcamp.com isn't in
-// Malin Genie's own catalog fetch), but the exact same artist+label+title
-// query that resolveStoreUrl already runs on click finds it immediately.
-// This is the same gap getBeatportDirect exists to close, and the fix is
-// the same shape — a proactive per-release check as a fallback once the
-// cheap bulk-cache lookup comes up empty. Unlike Beatport this one is
-// free (bc-search uses Bandcamp's own public autocomplete API, no paid
-// search), so no cost trade-off to weigh here.
+// Proactive per-release Bandcamp check, so the button shows a confirmed
+// page before it's clicked. It used to run only after a cheap local scan
+// of the node's own Bandcamp catalog (findBcMatch, removed 2026-12-16:
+// that cache only ever held the artist's /music page titled with the
+// artist's own name, so it matched release titles against the artist
+// name, and missed every release on a co-artist's or the label's page).
+// Free: bc-search uses Bandcamp's own public autocomplete API.
 const bandcampInFlight=new Set();
 // v2 — bc-search's own matching changed underneath this cache twice on
 // 2026-09-04 (the "Classic Cuts"→"Reconstructed" false-positive fix, the
@@ -7130,13 +7099,16 @@ const bandcampInFlight=new Set();
 // "old wrong answer sticks around forever" problem hardwaxCacheKey's own
 // v2 bump solved for the analogous Hard Wax case. Bumping the key
 // version just makes every old entry a cache miss, re-verified lazily.
-function bandcampCacheKey(artist,label,title){
-  return 'bc:v2:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'');
+// v3 (2026-12-16): bc-search-v2 matches by word sets (catalog numbers and
+// artist prefixes in Bandcamp album names), reads a label's name from its
+// storefront domain, and prefers the album page over a track.
+function bandcampCacheKey(artist,label,title,catno){
+  return 'bc:v3:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
 }
-async function fetchBandcampDirect(ck,artist,label,title){
+async function fetchBandcampDirect(ck,artist,label,title,catno,knownBandUrl){
   bandcampInFlight.add(ck);
   try{
-    const{data,error}=await sb.functions.invoke('bc-search',{body:{artist,label,title,release:title}});
+    const{data,error}=await sb.functions.invoke('bc-search-v2',{body:{artist,label,title,catno,knownBandUrl}});
     if(error)throw new Error(error.message);
     const url=data?.tracks?.[0]?.url||null;
     lsSet(ck,url||false); // false = "checked, nothing found", same convention as getResolvedRemixArtist
@@ -7148,14 +7120,14 @@ async function fetchBandcampDirect(ck,artist,label,title){
     bandcampInFlight.delete(ck);
   }
 }
-// Only called once findBcMatch (the cheap, already-fetched bulk-cache
-// lookup) has already come up empty — see ReleaseCard's own bandcampDirect.
-function getBandcampDirect(artist,label,title){
+// knownBandUrl: the node's own Bandcamp page as Discogs lists it, so a
+// release on that storefront counts even under a different credit.
+function getBandcampDirect(artist,label,title,catno,knownBandUrl){
   if(!title||(!artist&&!label))return null;
-  const ck=bandcampCacheKey(artist,label,title);
+  const ck=bandcampCacheKey(artist,label,title,catno);
   const cached=lsGet(ck);
   if(cached!==null)return cached||null; // false -> null
-  if(!bandcampInFlight.has(ck))fetchBandcampDirect(ck,artist,label,title);
+  if(!bandcampInFlight.has(ck))fetchBandcampDirect(ck,artist,label,title,catno,knownBandUrl);
   return null;
 }
 function registerRelatedTrack(card){
@@ -7230,7 +7202,7 @@ function getExploreTargets(trackId,artistName){
 export const waxTreeActions={
   addBranch,addNode,addTag,ancestry,addExploreYear,addGenreYearNode,applyFilters,computeDiggingHeroes,connectDiscogs,disconnectDiscogs,doPlay,doSearch,fetchBandcamp,
   fetchBandcampOnly,getBandcampOnly,fetchBcOnlyReleaseDetails,getBcOnlyReleaseDetail,
-  exploreCorrelatedArtist,findBcMatch,findTrack,findTrackContext:findTrackAndNode,genreColor,getAvatarUrl,getBandcampArtistUrl,getBandcampDirect,getBeatportDirect,getBranch,getExploreTargets,getGenreFocus,getLevelFromCount,getNode,getProgressToNext,getRelatedView,getTrackVideo,isNoEmbedVideo,
+  exploreCorrelatedArtist,findTrack,findTrackContext:findTrackAndNode,genreColor,getAvatarUrl,getBandcampArtistUrl,getBandcampDirect,getBeatportDirect,getBranch,getExploreTargets,getGenreFocus,getLevelFromCount,getNode,getProgressToNext,getRelatedView,getTrackVideo,isNoEmbedVideo,
   getDigitalLibraryEntries,groupTracksByRelease,handleDiscogsCallback,inDiscogsCollection,inDiscogsWantlist,isOwned,linkLibrary,logQueue,
   liveSearchTick,matchLibraryWithDiscogs,moveNodeToBranch,mutateState,nodeFullyExplored,parseGenreYearChipName,parseYoutubeUrlInput,pickResult,removeChip,removeExploreYear,
   fetchGenreYearReleaseDetails,getGenreYearReleaseDetail,

@@ -66,7 +66,7 @@ export const BandcampOnlyResults = ({ node, isLabel, state, actions }) => {
                 ))}
               </div>
               <div className="shrink-0 pt-0.5">
-                <StoreButton source="bc" directUrl={release.bcUrl} releaseTitle={release.title} artist={isLabel ? release.label : node.name} label={isLabel ? node.name : null} isLabel={isLabel} actions={actions} />
+                <StoreButton source="bc" directUrl={release.bcUrl} releaseTitle={release.title} artist={isLabel ? release.label : node.name} label={isLabel ? node.name : null} actions={actions} />
               </div>
             </article>
           );
