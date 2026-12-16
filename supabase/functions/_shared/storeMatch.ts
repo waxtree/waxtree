@@ -24,13 +24,16 @@ const CONTENT_NOTE = /[([]\s*(incl|including|includes|feat|ft|featuring|with|w\/
 const ROMAN: Record<string, string> = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
 const NUMBERED = new Set(['vol', 'volume', 'pt', 'part', 'chapter', 'no']);
 
+// Letters of any script are kept: a Japanese or Chinese title ("侍栽培一")
+// used to be stripped to nothing, which then "matched" any other title
+// that was stripped to nothing.
 export const norm = (value: string): string => (value || '')
   .toLowerCase()
   .normalize('NFKD')
-  .replace(/[̀-ͯ]/g, '')
+  .replace(/[\u0300-\u036f]/g, '')
   .replace(/['’`]/g, '')
   .replace(/&/g, ' and ')
-  .replace(/[^a-z0-9]+/g, ' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ')
   .trim();
 
 const compact = (value: string): string => norm(value).replace(/ /g, '');
@@ -55,6 +58,15 @@ const significant = (value: string): string[] => words(value).filter(word => !NO
 // "SLPFNK030", "FIDESX6", "BC07": letters and digits run together.
 const looksLikeCatno = (word: string): boolean => word.length >= 4 && /[a-z]/.test(word) && /\d/.test(word);
 
+const GENERIC_TRACK_TITLES = new Set(['intro', 'outro', 'interlude', 'untitled', 'dub', 'version', 'instrumental', 'reprise', 'edit', 'remix', 'mix']);
+
+// A track title that identifies its release well enough to search for it:
+// "Broken Time Machine" does, "Intro" or "Dub" doesn't.
+export const isDistinctiveTitle = (title: string): boolean => {
+  const meaningful = significant(title).filter(word => !GENERIC_TRACK_TITLES.has(word) && !/^\d+$/.test(word));
+  return meaningful.length >= 2 || (meaningful.length === 1 && meaningful[0].length >= 6);
+};
+
 export type MatchContext = { names?: string[]; catno?: string };
 
 // True when `found` (a store's own title for a page) names the same
@@ -64,7 +76,7 @@ export const titleMatches = (wanted: string, found: string, context: MatchContex
   const want = significant(wanted);
   const cleaned = found.replace(CONTENT_NOTE, ' ');
   // A title made only of noise words ("EP", "Untitled LP") is compared as is.
-  if (!want.length) return compact(wanted) === compact(cleaned) || compact(wanted) === compact(found);
+  if (!want.length) return !!compact(wanted) && (compact(wanted) === compact(cleaned) || compact(wanted) === compact(found));
   const got = significant(cleaned);
   const allowed = new Set((context.names || []).flatMap(words));
   const catno = compact(context.catno || '');

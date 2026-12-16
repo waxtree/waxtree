@@ -7023,7 +7023,7 @@ function logQueue(track,node){
 // with that name, the artist next to it lands the right one in the first
 // results (reported 2026-12-16 for Beatport). A release the proactive
 // check already searched without a match goes straight to that search.
-async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl}){
+async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl,trackTitles}){
   const who=(!artist||/^various( artists)?$/i.test(artist.trim()))?(label||''):artist;
   const query=encodeURIComponent(`${who} ${title}`.trim());
   const fallback=source==='bc'
@@ -7032,7 +7032,7 @@ async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl}){
   const ck=source==='bc'?bandcampCacheKey(artist,label,title,catno):beatportCacheKey(artist,label,title,catno);
   if(lsGet(ck)===false)return fallback;
   try{
-    const{data}=await sb.functions.invoke(source==='bc'?'bc-search-v2':'bp-search-v2',{body:{artist,label,title,catno,knownBandUrl}});
+    const{data}=await sb.functions.invoke(source==='bc'?'bc-search-v2':'bp-search-v2',{body:{artist,label,title,catno,knownBandUrl,tracks:trackTitles}});
     return data?.tracks?.[0]?.url||fallback;
   }catch(error){console.error(`[${source.toUpperCase()} error]`,error?.message||error);return fallback;}
 }
@@ -7052,16 +7052,16 @@ async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl}){
 // affordable by caching hard: 30 days (lsGet/lsSet's own CT2_TTL_MS), so
 // a given release is only ever searched once per browser per month.
 const beatportInFlight=new Set();
-// v2 (2026-12-16): bp-search-v2 verifies each candidate's title and
-// credits instead of trusting the first Beatport link, so v1 entries (some
-// of them another release by the same artist) are re-checked once.
+// v3 (2026-12-17): bp-search-v2 verifies each candidate's title and
+// credits instead of trusting the first Beatport link, and falls back to
+// one of the release's track titles; older entries are re-checked once.
 function beatportCacheKey(artist,label,title,catno){
-  return 'bp:v2:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
+  return 'bp:v3:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
 }
-async function fetchBeatportDirect(ck,artist,label,title,catno){
+async function fetchBeatportDirect(ck,artist,label,title,catno,trackTitles){
   beatportInFlight.add(ck);
   try{
-    const{data,error}=await sb.functions.invoke('bp-search-v2',{body:{artist,label,title,catno}});
+    const{data,error}=await sb.functions.invoke('bp-search-v2',{body:{artist,label,title,catno,tracks:trackTitles}});
     if(error)throw new Error(error.message);
     const url=data?.tracks?.[0]?.url||null;
     lsSet(ck,url||false); // lsGet/lsSet can't store a bare null — false means "checked, nothing found", same convention as getResolvedRemixArtist
@@ -7075,12 +7075,12 @@ async function fetchBeatportDirect(ck,artist,label,title,catno){
 }
 // Synchronous cache lookup for use inside ReleaseCard's render — same
 // self-triggering pattern as getResolvedRemixArtist/getHardwaxComment.
-function getBeatportDirect(artist,label,title,catno){
+function getBeatportDirect(artist,label,title,catno,trackTitles){
   if(!title||(!artist&&!label))return null;
   const ck=beatportCacheKey(artist,label,title,catno);
   const cached=lsGet(ck);
   if(cached!==null)return cached||null; // false -> null
-  if(!beatportInFlight.has(ck))fetchBeatportDirect(ck,artist,label,title,catno);
+  if(!beatportInFlight.has(ck))fetchBeatportDirect(ck,artist,label,title,catno,trackTitles);
   return null; // still checking — the button just shows its plain, non-highlighted state until this resolves and rr() re-renders
 }
 // Proactive per-release Bandcamp check, so the button shows a confirmed
@@ -7099,11 +7099,11 @@ const bandcampInFlight=new Set();
 // "old wrong answer sticks around forever" problem hardwaxCacheKey's own
 // v2 bump solved for the analogous Hard Wax case. Bumping the key
 // version just makes every old entry a cache miss, re-verified lazily.
-// v3 (2026-12-16): bc-search-v2 matches by word sets (catalog numbers and
-// artist prefixes in Bandcamp album names), reads a label's name from its
-// storefront domain, and prefers the album page over a track.
+// v4 (2026-12-17): bc-search-v2 matches by word sets (catalog numbers and
+// artist prefixes in Bandcamp album names, titles in any script), reads a
+// label's name from its storefront domain, and prefers the album page.
 function bandcampCacheKey(artist,label,title,catno){
-  return 'bc:v3:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
+  return 'bc:v4:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
 }
 async function fetchBandcampDirect(ck,artist,label,title,catno,knownBandUrl){
   bandcampInFlight.add(ck);

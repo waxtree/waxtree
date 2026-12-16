@@ -2,7 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { pillLink } from '@/lib/waxtreeUi';
 
-export const StoreButton = ({ source, directUrl, artistProfileUrl, releaseTitle, artist, label, catno, knownBandUrl, actions }) => {
+export const StoreButton = ({ source, directUrl, artistProfileUrl, releaseTitle, artist, label, catno, knownBandUrl, trackTitles, actions }) => {
   const [loading, setLoading] = useState(false);
   const isBandcamp = source === 'bc';
   const open = async () => {
@@ -14,7 +14,7 @@ export const StoreButton = ({ source, directUrl, artistProfileUrl, releaseTitle,
     if (artistProfileUrl) { window.open(artistProfileUrl, '_blank', 'noreferrer'); return; }
     const nextTab = window.open('about:blank', '_blank');
     setLoading(true);
-    const url = await actions.resolveStoreUrl(source, { artist, label, title: releaseTitle, catno, knownBandUrl });
+    const url = await actions.resolveStoreUrl(source, { artist, label, title: releaseTitle, catno, knownBandUrl, trackTitles });
     setLoading(false);
     if (nextTab && !nextTab.closed) nextTab.location.href = url;
     else window.open(url, '_blank', 'noreferrer');

@@ -72,7 +72,8 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
   // The node's own Bandcamp page as Discogs lists it: a release on that
   // storefront counts even when Bandcamp credits it differently.
   const knownBandUrl = node.data?.bandcampUrl || null;
-  const beatportDirect = actions.getBeatportDirect(releaseArtist, releaseLabel, releaseTitle, first.catno);
+  const trackTitles = tracks.map(track => track.title);
+  const beatportDirect = actions.getBeatportDirect(releaseArtist, releaseLabel, releaseTitle, first.catno, trackTitles);
   const bandcampDirect = actions.getBandcampDirect(releaseArtist, releaseLabel, releaseTitle, first.catno, knownBandUrl);
 
   const exploreItem = item => {
@@ -133,7 +134,7 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
           )}
           <div className="flex flex-wrap items-center gap-1.5">
             <StoreButton source="bc" directUrl={bandcampDirect} artistProfileUrl={actions.getBandcampArtistUrl(node.id)} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} catno={first.catno} knownBandUrl={knownBandUrl} actions={actions} />
-            <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} catno={first.catno} actions={actions} />
+            <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={releaseTitle} artist={releaseArtist} label={releaseLabel} catno={first.catno} trackTitles={trackTitles} actions={actions} />
             {first.discogsUrl && !digitalOnly && <a href={first.discogsUrl} target="_blank" rel="noreferrer" className={pillLinkNeutral}>Discogs<ArrowUpRight aria-hidden="true" className="size-3" /></a>}
           </div>
         </div>

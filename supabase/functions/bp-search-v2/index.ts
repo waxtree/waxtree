@@ -10,7 +10,12 @@
 // (/release/demiurge-ep/4012345), and the search result's title and
 // snippet name its artists and label. Both have to match; unverified
 // stays a miss and the caller opens a Beatport search for "artist title".
-import { cleanName, isGenericName, nameMatches, titleMatches } from '../_shared/storeMatch.ts';
+//
+// When the release title finds nothing (it often doesn't for titles
+// Beatport spells differently, "侍栽培一"), "artist + one of its track
+// titles" usually lands on that track's page, which leads into the EP
+// (suggested by the user 2026-12-17, Brendon Moeller on Saibai).
+import { cleanName, isDistinctiveTitle, isGenericName, nameMatches, titleMatches } from '../_shared/storeMatch.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -21,7 +26,7 @@ const respond = (body: unknown, status = 200) => new Response(JSON.stringify(bod
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 type Candidate = { url: string; text: string };
-type Wanted = { title: string; names: string[]; catno: string };
+type Wanted = { title: string; names: string[]; catno: string; tracks: string[] };
 
 // beatport.com/release/<slug>/<id>, also under a language prefix (/de/release/...).
 const BEATPORT_PAGE = /^https?:\/\/(?:www\.)?beatport\.com\/(?:[a-z]{2}\/)?(release|track)\/([^/?#]+)\/\d+/i;
@@ -29,19 +34,25 @@ const BEATPORT_PAGE = /^https?:\/\/(?:www\.)?beatport\.com\/(?:[a-z]{2}\/)?(rele
 const decodeEntities = (value: string): string => value
   .replace(/&amp;/g, '&').replace(/&#39;|&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
-// A release page whose slug is the title; a track page only when the
-// track carries the release's own title (a title track or a single).
+// Best first: the release page itself (slug = release title), then a
+// title track's page, then the page of one of the release's own tracks.
+// Every one of them must also name the artist or label.
 const pickCandidate = (candidates: Candidate[], wanted: Wanted): string | null => {
   const context = { names: wanted.names, catno: wanted.catno };
+  const rank = (kind: string, slugTitle: string): number => {
+    if (titleMatches(wanted.title, slugTitle, context)) return kind === 'release' ? 0 : 1;
+    if (kind === 'track' && wanted.tracks.some(track => titleMatches(track, slugTitle, context))) return 2;
+    return -1;
+  };
   const verified = candidates.flatMap(candidate => {
     const page = candidate.url.match(BEATPORT_PAGE);
-    if (!page) return [];
-    const slugTitle = decodeURIComponent(page[2]).replace(/-/g, ' ');
-    if (!titleMatches(wanted.title, slugTitle, context)) return [];
-    if (!nameMatches(candidate.text, wanted.names)) return [];
-    return [{ url: candidate.url.split(/[?#]/)[0], isRelease: page[1].toLowerCase() === 'release' }];
+    if (!page || !nameMatches(candidate.text, wanted.names)) return [];
+    let slugTitle = page[2];
+    try { slugTitle = decodeURIComponent(page[2]); } catch { /* keep it encoded */ }
+    const score = rank(page[1].toLowerCase(), slugTitle.replace(/-/g, ' '));
+    return score < 0 ? [] : [{ url: candidate.url.split(/[?#]/)[0], score }];
   });
-  return (verified.find(item => item.isRelease) || verified[0])?.url || null;
+  return verified.sort((a, b) => a.score - b.score)[0]?.url || null;
 };
 
 // Pushes Serper's HTTP status on failure, so a dead key or spent credits
@@ -91,23 +102,32 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
   try {
-    const { artist, label, title, catno } = await req.json();
+    const { artist, label, title, catno, tracks } = await req.json();
     const artistName = isGenericName(artist || '') ? '' : cleanName(artist || '');
     const labelName = cleanName(label || '');
     const releaseTitle = (title || '').trim();
     if (!releaseTitle || (!artistName && !labelName)) return respond({ tracks: [], error: 'title and artist or label required' }, 400);
 
-    const wanted: Wanted = { title: releaseTitle, names: [artistName, labelName].filter(Boolean), catno: (catno || '').trim() };
+    const trackTitles = Array.isArray(tracks) ? tracks.filter((track): track is string => typeof track === 'string' && !!track.trim()) : [];
+    const wanted: Wanted = { title: releaseTitle, names: [artistName, labelName].filter(Boolean), catno: (catno || '').trim(), tracks: trackTitles };
     const debug: string[] = [];
     const found = (url: string) => respond({ tracks: [{ url, title: null, artist: null, album: null, released: null, thumb: null }], debug });
 
-    // Serper is paid: two queries at most, and this result is cached by the
-    // caller for 30 days per release.
+    // Serper is paid: three queries at most, and the caller caches the
+    // result for 30 days per release. Release title by the artist first,
+    // then one distinctive track title, then the release title by label.
+    const primary = artistName || labelName;
+    const track = trackTitles.find(isDistinctiveTitle);
+    const queries = [...new Set([
+      `${primary} ${releaseTitle}`,
+      track && `${primary} ${track}`,
+      labelName && labelName !== primary && `${labelName} ${releaseTitle}`,
+    ].filter((query): query is string => !!query))];
     const serperKey = Deno.env.get('SERPER_API_KEY') || '';
     if (serperKey) {
-      for (const name of [...new Set([artistName, labelName].filter(Boolean))]) {
-        const url = pickCandidate(await serperSearch(`${name} ${releaseTitle} site:beatport.com`, serperKey, debug), wanted);
-        debug.push(`google "${name}": ${url || 'no match'}`);
+      for (const query of queries) {
+        const url = pickCandidate(await serperSearch(`${query} site:beatport.com`, serperKey, debug), wanted);
+        debug.push(`google "${query}": ${url || 'no match'}`);
         if (url) return found(url);
       }
     }
