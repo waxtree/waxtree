@@ -71,8 +71,13 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
           </button>
           {playlistOpen && <PlaylistDrop track={trackWithArtist} node={node} state={state} actions={actions} onClose={() => setPlaylistOpen(false)} />}
         </span>
+        {/* The "no video" menu takes no room until the row is hovered (or
+            the menu is open), so every duration stays in one column. Touch
+            screens have no hover: there every row keeps that room, with an
+            empty spacer where the menu isn't needed. */}
+        {(resolvedVideo || discogsVideo) && <span aria-hidden="true" className="hidden size-7 shrink-0 [@media(hover:none)]:block" />}
         {!resolvedVideo && !discogsVideo && (
-          <span ref={helpRef} className="relative shrink-0">
+          <span ref={helpRef} className={`relative shrink-0 ${helpOpen ? 'block' : 'hidden group-hover/track:block group-focus-within/track:block [@media(hover:none)]:block'}`}>
             <button type="button" aria-label="No video found: more options" aria-expanded={helpOpen} title="No video found" onClick={() => setHelpOpen(value => !value)} className={`${iconButton} ${helpOpen ? 'text-foreground' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover/track:opacity-100'}`}>
               <MoreHorizontal aria-hidden="true" className="size-4" />
             </button>
