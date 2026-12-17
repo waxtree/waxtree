@@ -3319,7 +3319,7 @@ function resolveTrackVideoId(trackId,title,artistName,duration,labelName){
       const found=findTrackAndNode(trackId);
       if(found){
         found.track.videoId=result;
-        lsSet((found.node.type==='label'?'l8:':'a7:')+found.node.discogsId,found.node.data);
+        if(!found.node.data?.partial)lsSet((found.node.type==='label'?'l8:':'a7:')+found.node.discogsId,found.node.data);
       }
       if(st.nowPlaying?.trackId===trackId){
         // The user is actively watching THIS one resolve (it's what's
@@ -3680,6 +3680,13 @@ function discogsCacheKey(path,params){
   const sorted=Object.keys(params||{}).sort().map(k=>`${k}=${params[k]}`).join('&');
   return path+(sorted?'?'+sorted:'');
 }
+// discogs_search_cache was never created in the live database (see
+// supabase/discogs_search_cache.sql), so every Discogs call paid a failed
+// Supabase round trip (~0.3-0.5 s, measured 2026-12-17) before it started.
+// The first "no such table" answer switches the read and the write off for
+// the rest of the session.
+let searchCacheMissing=false;
+const isMissingTable=error=>error?.code==='PGRST205'||error?.code==='42P01';
 // A slow/hanging Supabase call here must never hold up the actual search —
 // this is a nice-to-have optimization, not something worth a stuck
 // "Searching…" over. Confirmed live 2026-08-13: a search that should be
@@ -3692,18 +3699,21 @@ function discogsCacheKey(path,params){
 // a cache hit occasionally because it was a bit slow costs nothing (falls
 // through to the normal fetch, exactly like a cache miss).
 async function getSharedSearchCache(cacheKey){
+  if(searchCacheMissing)return null;
   try{
     const query=sb.from('discogs_search_cache').select('data,cached_at').eq('cache_key',cacheKey).maybeSingle();
     const timeout=new Promise(resolve=>setTimeout(()=>resolve(null),2500));
     const result=await Promise.race([query,timeout]);
     if(!result)return null;
     const{data,error}=result;
+    if(isMissingTable(error))searchCacheMissing=true;
     if(error||!data)return null;
     if(Date.now()-new Date(data.cached_at).getTime()>=CT2_TTL_MS)return null;
     return data.data;
   }catch{return null;}
 }
 function pushSharedSearchCache(cacheKey,data){
+  if(searchCacheMissing)return;
   sb.from('discogs_search_cache').upsert({cache_key:cacheKey,data,cached_at:new Date().toISOString()})
     .then(({error})=>{if(error)console.warn('Waxtree: shared search cache push failed (non-fatal):',error);});
 }
@@ -3721,6 +3731,49 @@ let rqN=0,rqW=Date.now();
 // path below: it's shared across every such user at once, and Discogs' own
 // unauthenticated/consumer-key-only limit is tighter than a per-user token's.
 let rqSharedN=0,rqSharedW=Date.now();
+// Node loads someone is looking at right now (loadNodeData). While one is
+// running, background traffic on the same Discogs budget (stale-node
+// refreshes, remix-credit lookups) waits its turn, so the budget goes to
+// the page on screen instead of something nobody is waiting for.
+let foregroundLoads=0;
+const waitForForeground=async()=>{while(foregroundLoads>0)await new Promise(r=>setTimeout(r,1000));};
+// The paced budget below (15 calls per minute) hands out its calls by
+// priority instead of first come, first served: once it runs out, waiting
+// calls queue, and when the minute turns the newest node load
+// (opts.priority, set by loadNodeData) goes first. The last few calls of
+// each minute are kept for opts.reserved — the two calls that give a node
+// its name and its release list — so opening an artist while another one
+// is still loading shows the new page at once, and its releases follow
+// in the next minute. Before, the new node queued behind the old one's
+// whole discography: a minute or more of nothing (reproduced 2026-12-17
+// with a fake Discogs). Still 15 a minute in all; only the order changes.
+const PACED_PER_MINUTE=15;
+const PACED_RESERVED=4;
+const pacedCap=reserved=>reserved?PACED_PER_MINUTE:PACED_PER_MINUTE-PACED_RESERVED;
+const pacedWaiters=[];
+let pacedTimer=null;
+const releasePacedWaiters=()=>{
+  if(pacedTimer)return;
+  pacedTimer=setTimeout(()=>{
+    pacedTimer=null;
+    rqSharedN=0;rqSharedW=Date.now();
+    for(let k=0;k<pacedWaiters.length&&rqSharedN<PACED_PER_MINUTE;){
+      const waiter=pacedWaiters[k];
+      if(rqSharedN<pacedCap(waiter.reserved)){rqSharedN++;pacedWaiters.splice(k,1);waiter.resolve();}
+      else k++;
+    }
+    if(pacedWaiters.length)releasePacedWaiters();
+  },Math.max(0,62000-(Date.now()-rqSharedW)));
+};
+const takePacedSlot=(priority,reserved)=>new Promise(resolve=>{
+  // While a release is pending, the timer owns the next window: resetting
+  // here too would let two windows' worth of calls through at once.
+  if(!pacedTimer&&Date.now()-rqSharedW>60000){rqSharedN=0;rqSharedW=Date.now();}
+  if(rqSharedN<pacedCap(reserved)){rqSharedN++;resolve();return;}
+  pacedWaiters.push({priority,reserved,resolve});
+  pacedWaiters.sort((a,b)=>b.priority-a.priority); // stable: equal priority keeps its order
+  releasePacedWaiters();
+});
 // This used to be one pre-emptive local budget shared by EVERY no-token
 // call, sized to stay under Discogs' own real limit (see the 2026-08-12
 // library-match 429 storm this was built for). Splitting it in two
@@ -3756,14 +3809,11 @@ let rqSharedN=0,rqSharedW=Date.now();
 // confirmed live as "a long time before any card shows up" despite each
 // individual Discogs call taking well under a second on its own.
 async function dReqRaw(path,p={},_retry=0,opts={}){
+  if(_retry===0&&(opts.background||opts.lowPriority))await waitForForeground();
   const tok=getToken();
   if(!tok){
     const isPaced=opts.foreground?false:(path!=='/database/search'||opts.background);
-    if(isPaced){
-      const now=Date.now();
-      if(now-rqSharedW>60000){rqSharedN=0;rqSharedW=now;}
-      if(rqSharedN>=15){await new Promise(r=>setTimeout(r,62000-(Date.now()-rqSharedW)));rqSharedN=0;rqSharedW=Date.now();}rqSharedN++;
-    }
+    if(isPaced)await takePacedSlot(opts.priority||0,!!opts.reserved);
     try{return await edgeFn({action:'search',path,params:JSON.stringify(p)});}
     catch(e){
       // Was 15s*(1+retry) up to 3 retries — up to 90s of backoff alone, on
@@ -4937,14 +4987,25 @@ function buildTrackEntries(rd,fetchId,releaseUrl,relYear,relLabelHint,relThumb='
 // re-render (rr()) once ready, instead of making the whole discography wait
 // on them.
 const FETCH_BATCH=6;
-async function fetchReleaseBatches(relList,capTracks,isCancelled,fetchOne){
+// onRelease(tracksSoFar, finished) runs each time one release is in —
+// not once per batch, so one call still queued for the Discogs budget
+// doesn't hold back the five next to it. tracksSoFar keeps listing order;
+// finished is the set of relList indexes already handled.
+async function fetchReleaseBatches(relList,capTracks,isCancelled,fetchOne,onRelease){
   const rawTracks=[];
   const needsCover=[];
+  const finished=new Set();
   for(let i=0;i<relList.length&&rawTracks.length<capTracks;i+=FETCH_BATCH){
     if(isCancelled())break;
     const batch=relList.slice(i,i+FETCH_BATCH);
-    const results=await Promise.all(batch.map(async rel=>{
-      try{return await fetchOne(rel);}catch{return null;}
+    const batchEntries=new Array(batch.length).fill(null);
+    const results=await Promise.all(batch.map(async(rel,j)=>{
+      let r=null;
+      try{r=await fetchOne(rel);}catch{}
+      batchEntries[j]=r?.entries||[];
+      finished.add(i+j);
+      if(onRelease&&!isCancelled())onRelease([...rawTracks,...batchEntries.flatMap(entries=>entries||[])],finished);
+      return r;
     }));
     if(isCancelled())break;
     for(const r of results){
@@ -4972,6 +5033,15 @@ function resolveCoversInBackground(needsCover,cacheKey,isCancelled,nd){
     }
   })();
 }
+
+// The releases a loading node hasn't fetched yet, from the listing already
+// in hand (cover, title, year, label or artist), so the page can show them
+// as placeholders while their tracklists arrive.
+const pendingFromListing=(rels,finished,isLabel)=>rels.filter((_,index)=>!finished.has(index)).map(rel=>({
+  key:'pending-'+(rel.type||'release')+'-'+rel.id,
+  title:rel.title||'',year:rel.year||null,thumbUrl:rel.thumb||'',
+  by:stripDiscogsSuffix((isLabel?rel.artist:rel.label)||''),
+}));
 
 // Shared with retryNode() below so it can apply a cache hit synchronously
 // instead of always flashing the loading state for a frame first, even
@@ -5040,9 +5110,12 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
   // artist's most recent releases (often the ones actually worth digging
   // for) could be excluded entirely if their back catalog alone exceeded
   // the cap.
+  // A background refresh (opts.fresh) yields to any node being opened.
+  const reqOpts=opts.fresh?{lowPriority:true}:{priority:opts.priority||0};
+  const listingOpts=opts.fresh?reqOpts:{...reqOpts,reserved:true};
   const[artData,relData]=fromCatalog?[cat.artData,cat.relData]:await Promise.all([
-    dReq('/artists/'+discogsId),
-    dReq('/artists/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'})
+    dReq('/artists/'+discogsId,{},listingOpts),
+    dReq('/artists/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'},listingOpts)
   ]);
   const rawBio=artData.profile?stripBio(artData.profile):null;
   const imageUrl=artData.images?.find(i=>i.type==='primary')?.uri||artData.images?.[0]?.uri||null;
@@ -5055,16 +5128,30 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
   // separate Discogs listings; this catches the vinyl one by title even
   // when the specific entry fetched below turns out to be the digital one.
   const vinylTitles=new Set(relData.releases.filter(r=>/vinyl/i.test(r.format||'')).map(r=>normalizeStr(r.title||'')));
+  const aliases=(artData.aliases||[]).map(a=>({id:a.id,name:a.name,type:'artist'}));
+  const bandcampUrl=extractBandcampUrl(artData.urls);
+  // While releases still come from Discogs, opts.onProgress gets the node
+  // as it stands each time a release is in (partial: true, never cached),
+  // so the page fills in from the newest release down instead of waiting
+  // for all of them.
+  const report=(opts.onProgress&&!fromCatalog)?(rawSoFar,finished)=>{
+    if(isCancelled())return;
+    opts.onProgress({id:artData.id,name:artData.name,bio:rawBio,imageUrl,aliases,
+      highlights:{yearRange:null,names:[],labelStr:null},correlatedArtists:[],
+      tracks:dedup(rawSoFar),trackCount:relList.length,bandcampUrl,_v:TRACK_DATA_VERSION,
+      partial:true,releaseCount:relList.length,pendingReleases:pendingFromListing(relList,finished,false)});
+  }:null;
+  report?.([],new Set());
   const catalogRds=fromCatalog?cat.rds:await catalogLoadReleases(relList.map(releaseIdOf));
   const{rawTracks,needsCover}=await fetchReleaseBatches(relList,200,isCancelled,async rel=>{
     let fetchId,releaseUrl,rd;
     if(rel.type==='master'){
       releaseUrl=`https://www.discogs.com/master/${rel.id}`;
-      if(rel.main_release){fetchId=rel.main_release;rd=catalogRds.get(fetchId)||await dReq('/releases/'+fetchId);}
-      else{fetchId='m'+rel.id;rd=await dReq('/masters/'+rel.id);}
+      if(rel.main_release){fetchId=rel.main_release;rd=catalogRds.get(fetchId)||await dReq('/releases/'+fetchId,{},reqOpts);}
+      else{fetchId='m'+rel.id;rd=await dReq('/masters/'+rel.id,{},reqOpts);}
     }else{
       fetchId=rel.id;releaseUrl=`https://www.discogs.com/release/${rel.id}`;
-      rd=catalogRds.get(rel.id)||await dReq('/releases/'+fetchId);
+      rd=catalogRds.get(rel.id)||await dReq('/releases/'+fetchId,{},reqOpts);
     }
     const entries=buildTrackEntries(rd,fetchId,releaseUrl,rel.year,rel.label,rel.thumb||'',vinylTitles);
     applyCatalogVideoIds(entries,rd);
@@ -5072,7 +5159,7 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
       ?{entries,artistName:artData.name,releaseTitle:rd.title||rel.title||'',year:rd.year||rel.year}
       :null;
     return{entries,needsCover:needsCoverItem};
-  });
+  },report);
   const tracks=dedup(rawTracks);
   const years=rawTracks.map(t=>t.year).filter(Boolean);
   const labels=[...new Set(rawTracks.map(t=>t.label).filter(Boolean))].slice(0,6);
@@ -5084,7 +5171,7 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
   const nd={
     id:artData.id,name:artData.name,bio,
     imageUrl:imageUrl||wikiData?.imageUrl||null,
-    aliases:(artData.aliases||[]).map(a=>({id:a.id,name:a.name,type:'artist'})),
+    aliases,
     highlights:{yearRange:minY?(minY===maxY?String(minY):`${minY}–${maxY}`):null,names:labels,labelStr:labels.length?`Released on: ${labels.join(', ')}`:null},
     correlatedArtists:[],
     // relList.length, NOT relData.pagination.items — that field counts
@@ -5100,7 +5187,7 @@ async function fetchArtistData(discogsId,isCancelled=()=>false,skipEnrichment=fa
     // to be fetched as her own discography); 43 tracks from 21 releases
     // is completely normal, the "106" was just measuring the wrong thing.
     tracks,trackCount:(fromCatalog&&cat.trackCount)||relList.length,
-    bandcampUrl:extractBandcampUrl(artData.urls),
+    bandcampUrl,
     _v:TRACK_DATA_VERSION
   };
   lsSet('a7:'+discogsId,nd);
@@ -5162,9 +5249,11 @@ async function fetchLabelData(discogsId,isCancelled=()=>false,opts={}){
   // A label with a big back catalog was showing releases up to ~2020 and
   // no newer, digital-only ones included, purely because the 200-track cap
   // was being spent walking oldest-to-newest and never got there.
+  const reqOpts=opts.fresh?{lowPriority:true}:{priority:opts.priority||0};
+  const listingOpts=opts.fresh?reqOpts:{...reqOpts,reserved:true};
   const[labData,relData]=fromCatalog?[cat.labData,cat.relData]:await Promise.all([
-    dReq('/labels/'+discogsId),
-    dReq('/labels/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'})
+    dReq('/labels/'+discogsId,{},listingOpts),
+    dReq('/labels/'+discogsId+'/releases',{per_page:'100',sort:'year',sort_order:'desc'},listingOpts)
   ]);
   const rawBio=labData.profile?stripBio(labData.profile):null;
   const labImgUrl=labData.images?.find(i=>i.type==='primary')?.uri||labData.images?.[0]?.uri||null;
@@ -5175,9 +5264,21 @@ async function fetchLabelData(discogsId,isCancelled=()=>false,opts={}){
   // separate Discogs listings; this catches the vinyl one by title even
   // when the specific entry fetched below turns out to be the digital one.
   const vinylTitles=new Set(relData.releases.filter(r=>/vinyl/i.test(r.format||'')).map(r=>normalizeStr(r.title||'')));
+  const sublabels=(labData.sublabels||[]).map(s=>({id:s.id,name:s.name,type:'label'}));
+  const parentLabel=labData.parent_label?{id:labData.parent_label.id,name:labData.parent_label.name,type:'label'}:null;
+  const bandcampUrl=extractBandcampUrl(labData.urls);
+  // Same progressive reporting as fetchArtistData() above.
+  const report=(opts.onProgress&&!fromCatalog)?(rawSoFar,finished)=>{
+    if(isCancelled())return;
+    opts.onProgress({id:labData.id,name:labData.name,bio:rawBio,imageUrl:labImgUrl,sublabels,parentLabel,
+      country:labData.country||null,highlights:{yearRange:null,names:[],artistStr:null},
+      tracks:dedup(rawSoFar),trackCount:relData.pagination.items,bandcampUrl,_v:TRACK_DATA_VERSION,
+      partial:true,releaseCount:relData.releases.length,pendingReleases:pendingFromListing(relData.releases,finished,true)});
+  }:null;
+  report?.([],new Set());
   const catalogRds=fromCatalog?cat.rds:await catalogLoadReleases(relData.releases.map(r=>r.id));
   const{rawTracks,needsCover}=await fetchReleaseBatches(relData.releases,200,isCancelled,async rel=>{
-    const rd=catalogRds.get(rel.id)||await dReq('/releases/'+rel.id);
+    const rd=catalogRds.get(rel.id)||await dReq('/releases/'+rel.id,{},reqOpts);
     const artistId=rd.artists?.[0]?.id||null;
     const artistName=stripDiscogsSuffix(rd.artists?.[0]?.name||rel.artist||'');
     const entries=buildTrackEntries(rd,rel.id,`https://www.discogs.com/release/${rel.id}`,rel.year,artistName,rel.thumb||'',vinylTitles);
@@ -5205,7 +5306,7 @@ async function fetchLabelData(discogsId,isCancelled=()=>false,opts={}){
       ?{entries,artistName,releaseTitle:rd.title||rel.title||'',year:rd.year||rel.year}
       :null;
     return{entries,needsCover:needsCoverItem};
-  });
+  },report);
   const tracks=dedup(rawTracks);
   const years=rawTracks.map(t=>t.year).filter(Boolean);
   const artists=[...new Set(rawTracks.map(t=>t.label).filter(Boolean))].slice(0,8);
@@ -5215,12 +5316,11 @@ async function fetchLabelData(discogsId,isCancelled=()=>false,opts={}){
   const nd={
     id:labData.id,name:labData.name,bio,
     imageUrl:labImgUrl||wikiData?.imageUrl||null,
-    sublabels:(labData.sublabels||[]).map(s=>({id:s.id,name:s.name,type:'label'})),
-    parentLabel:labData.parent_label?{id:labData.parent_label.id,name:labData.parent_label.name,type:'label'}:null,
+    sublabels,parentLabel,
     country:labData.country||null,
     highlights:{yearRange:minY?(minY===maxY?String(minY):`${minY}–${maxY}`):null,names:artists,artistStr:artists.length?`Artists include: ${artists.slice(0,5).join(', ')}`:null},
     tracks,trackCount:relData.pagination.items,
-    bandcampUrl:extractBandcampUrl(labData.urls),
+    bandcampUrl,
     _v:TRACK_DATA_VERSION
   };
   lsSet('l8:'+discogsId,nd);
@@ -6342,6 +6442,29 @@ function startNodeLoad(nodeId){
   const myGen=(nodeLoadGen[nodeId]=(nodeLoadGen[nodeId]||0)+1);
   return ()=>nodeLoadGen[nodeId]!==myGen;
 }
+// Loads an artist/label node someone opened. Releases appear as they
+// arrive (opts.onProgress in fetchArtistData/fetchLabelData): the node
+// stays loading, with its partial data shown, until the whole discography
+// is in; and while it runs it has first claim on the Discogs budget.
+const loadNodeData=(nodeId,type,discogsId,cancelled)=>{
+  const onProgress=partial=>{
+    if(cancelled())return;
+    const n=getNode(nodeId);if(n&&n.loading){n.data=partial;rr();}
+  };
+  foregroundLoads++;
+  const priority=Date.now(); // newer load, earlier turn on the Discogs budget
+  const load=type==='label'
+    ?fetchLabelData(discogsId,cancelled,{onProgress,priority})
+    :fetchArtistData(discogsId,cancelled,false,{onProgress,priority});
+  return load.finally(()=>{foregroundLoads--;});
+};
+// A load that fails keeps its error, not the half-loaded releases.
+const failNodeLoad=(nodeId,message)=>{
+  const n=getNode(nodeId);if(!n)return;
+  n.error=message;n.loading=false;
+  if(n.data?.partial)n.data=null;
+  rr();
+};
 function addNode(type,discogsId,name,parentId,branchId,opts={}){
   const bid=branchId||st.activeBranchId;
   const existing=st.nodes.find(n=>n.discogsId===discogsId&&n.branchId===bid);
@@ -6396,14 +6519,13 @@ function addNode(type,discogsId,name,parentId,branchId,opts={}){
   if(!st.chips.some(c=>chipName(c)===name))st.chips=[{name,type:'search'},...st.chips.slice(0,11)];
   rr();
   const cancelled=startNodeLoad(id);
-  const fn=type==='label'?fetchLabelData:fetchArtistData;
-  fn(discogsId,cancelled).then(d=>{
+  loadNodeData(id,type,discogsId,cancelled).then(d=>{
     if(cancelled())return;
     const n=getNode(id);if(n){n.data=d;n.loaded=true;n.loading=false;}rr();
     fetchBandcamp(id,d?.name||name);
   }).catch(e=>{
     if(cancelled())return;
-    const n=getNode(id);if(n){n.error=e.message;n.loading=false;}rr();
+    failNodeLoad(id,e.message);
   });
 }
 function retryNode(nodeId){
@@ -6435,17 +6557,17 @@ function retryNode(nodeId){
   }
   node.loading=true;rr();
   const cancelled=startNodeLoad(nodeId);
-  const fn=node.type==='label'?fetchLabelData:fetchArtistData;
-  fn(node.discogsId,cancelled).then(d=>{
+  loadNodeData(nodeId,node.type,node.discogsId,cancelled).then(d=>{
     if(cancelled())return;
     const n=getNode(nodeId);if(n){n.data=d;n.loaded=true;n.loading=false;}rr();
     fetchBandcamp(nodeId,d?.name||node.name);
   }).catch(e=>{
     if(cancelled())return;
-    const n=getNode(nodeId);if(n){n.error=e.message;n.loading=false;}rr();
+    failNodeLoad(nodeId,e.message);
   });
 }
 function removeNode(nodeId){
+  startNodeLoad(nodeId); // stops a load still running, so it stops spending the Discogs budget
   st.nodes.forEach(n=>{if(n.parentId===nodeId)n.parentId=null;});
   st.nodes=st.nodes.filter(n=>n.id!==nodeId);
   // [0], not .at(-1) — nodes are prepended now (newest first), so the
@@ -7006,7 +7128,7 @@ function submitYoutubeLink(trackId,videoId){
   const found=findTrackAndNode(trackId);
   if(found){
     found.track.videoId=videoId;
-    lsSet((found.node.type==='label'?'l8:':'a7:')+found.node.discogsId,found.node.data);
+    if(!found.node.data?.partial)lsSet((found.node.type==='label'?'l8:':'a7:')+found.node.discogsId,found.node.data);
     const isLabel=found.node.type==='label';
     const artistName=isLabel?found.track.label:(found.track.trackArtistName||found.track.releaseArtistName||found.node.name);
     const labelName=isLabel?found.node.name:found.track.label;

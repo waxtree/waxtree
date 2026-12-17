@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { BandcampOnlyResults } from '@/components/waxtree/BandcampOnlyResults';
 import { CorrelatedArtistChip } from '@/components/waxtree/CorrelatedArtistChip';
 import { Filters } from '@/components/waxtree/Filters';
+import { PendingReleases } from '@/components/waxtree/PendingReleases';
 import { RelatedEntities } from '@/components/waxtree/RelatedEntities';
 import { ReleaseCard } from '@/components/waxtree/ReleaseCard';
 import { ReleaseSection } from '@/components/waxtree/ReleaseSection';
@@ -55,6 +56,11 @@ export const NodeDetails = ({ node, data, isLabel, state, actions, page, setPage
   const totalPages = pages.length;
   const safePage = Math.min(page, totalPages - 1);
   const visibleGroups = pages[safePage] || [];
+  // While a node is still loading (data.partial), the releases not in yet
+  // show as placeholders after the last page (not under a filter, which
+  // they couldn't match yet), and every page says how far the load is.
+  const pending = node.loading && data.partial ? data.pendingReleases || [] : [];
+  const pendingCards = !hasFilter && safePage === totalPages - 1 ? pending : [];
   const genres = [...new Set((data.tracks || []).flatMap(track => track.genre ? track.genre.split(' · ') : []))].sort();
 
   useEffect(() => {
@@ -157,8 +163,9 @@ export const NodeDetails = ({ node, data, isLabel, state, actions, page, setPage
             <>
               {state.filterOpen && <Filters state={state} genres={genres} resultCount={filtered.length} actions={actions} onResetPage={() => setPage(0)} />}
               <div className="divide-y divide-border">
-                {visibleGroups.length ? visibleGroups.map(group => <ReleaseCard key={group.key} group={group} node={node} isLabel={isLabel} state={state} actions={actions} />) : <p className="py-10 text-center text-sm text-muted-foreground">Nothing matches these filters.</p>}
+                {visibleGroups.length ? visibleGroups.map(group => <ReleaseCard key={group.key} group={group} node={node} isLabel={isLabel} state={state} actions={actions} />) : !pendingCards.length && <p className="py-10 text-center text-sm text-muted-foreground">{data.partial ? 'Loading releases…' : 'Nothing matches these filters.'}</p>}
               </div>
+              {pending.length > 0 && <PendingReleases releases={pendingCards} remaining={pending.length} total={data.releaseCount || pending.length} />}
               {totalPages > 1 && (
                 <div className="mt-6 flex items-center justify-center gap-3">
                   <button type="button" disabled={safePage === 0} onClick={() => setPage(value => value - 1)} className={buttonSecondary}><ChevronLeft aria-hidden="true" className="size-3.5" />Previous</button>

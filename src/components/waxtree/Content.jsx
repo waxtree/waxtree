@@ -95,19 +95,13 @@ export const Content = ({ state, actions }) => {
           {followed ? 'Following' : 'Follow'}
         </button>
       </header>
-      {/* An artist/label with a genuinely large catalog (100+ releases) can
-          take several minutes on its FIRST ever load — every release needs
-          its own Discogs call, deliberately throttled to protect the
-          shared, no-personal-token proxy every user without their own
-          Discogs account goes through (see rqSharedN/rqSharedW in
-          waxTreeEngine.jsx — tuned after a real rate-limit outage,
-          2026-07-16, not something to raise casually). Reported live
-          2026-09-17 as "stuck" loading DJ Minx (106 releases) — it wasn't
-          stuck, just slow, and the bare "Loading…" gave no hint why. A
-          second visit by anyone is fast again (discogs_node_cache — the
-          shared cross-user cache), so this only ever bites the first
-          person to open a given prolific act. */}
-      {node.loading && <PlantLoader label="Loading… a big catalog can take a few minutes the first time it's opened" />}
+      {/* A node opening for the first time needs one Discogs call per release,
+          paced to protect the shared proxy (rqSharedN in waxTreeEngine.jsx):
+          a big catalog takes minutes in all. Since 2026-12-17 the page shows
+          as soon as the release listing is in, and each release fills in
+          as it arrives (data.partial, see loadNodeData); the loader only
+          covers the first second or two. */}
+      {node.loading && !data && <PlantLoader />}
       {node.error && (
         <div className="flex flex-col items-center gap-3 px-8 py-14 text-center">
           <img src="/auth/kit/leaf-new.png" alt="" className="h-12 w-auto opacity-70" />
@@ -115,7 +109,7 @@ export const Content = ({ state, actions }) => {
           <button type="button" className={buttonSecondary} onClick={() => actions.retryNode(node.id)}>Try again</button>
         </div>
       )}
-      {data && !node.loading && !node.error && <NodeDetails node={node} data={data} isLabel={isLabel} state={state} actions={actions} page={page} setPage={setPage} />}
+      {data && !node.error && <NodeDetails node={node} data={data} isLabel={isLabel} state={state} actions={actions} page={page} setPage={setPage} />}
     </main>
   );
 };
