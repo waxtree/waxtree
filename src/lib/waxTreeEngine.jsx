@@ -2422,23 +2422,25 @@ async function resolveCosineTrackId(np){
     try{return(await cosineFetch('lookup',{url})).data||[];}
     catch(e){if(e.status!==404){console.warn('Waxtree: Cosine track lookup failed (will retry):',e?.message||e);anyFailed=true;}return[];}
   };
-  for(const v of videoIds){
-    const hit=(await lookup('https://www.youtube.com/watch?v='+v))[0];
-    if(hit?.id)return save(hit.id);
-  }
-  if(titleKey&&artistKey){
-    try{
-      const items=(await cosineFetch('search',{q:stripDiscogsSuffix(np.artistName)+' '+np.title})).data||[];
-      const byArtist=items.filter(it=>cosineArtistKey(it.artist)===artistKey);
-      const exact=byArtist.find(isThisTrack);
-      if(exact?.id)return save(exact.id);
-      sameArtist=byArtist[0]?.id||null;
-    }catch(e){console.warn('Waxtree: Cosine search failed (will retry):',e?.message||e);anyFailed=true;}
-  }
-  for(const url of[...releaseUrls,bcUrl].filter(Boolean)){
-    const items=await lookup(url);
-    const exact=items.find(isThisTrack);
-    if(exact?.id)return save(exact.id);
+  // The video lookups and the text search go out together (one round trip
+  // instead of one after another — 2026-12-17, picks must show as fast as
+  // possible); the answer is still taken in tier order.
+  const search=titleKey&&artistKey
+    ?cosineFetch('search',{q:stripDiscogsSuffix(np.artistName)+' '+np.title}).then(json=>json.data||[])
+      .catch(e=>{console.warn('Waxtree: Cosine search failed (will retry):',e?.message||e);anyFailed=true;return[];})
+    :Promise.resolve([]);
+  const[videoHits,searchItems]=await Promise.all([
+    Promise.all(videoIds.map(v=>lookup('https://www.youtube.com/watch?v='+v))),search]);
+  const videoHit=videoHits.map(items=>items[0]).find(hit=>hit?.id);
+  if(videoHit)return save(videoHit.id);
+  const byArtist=searchItems.filter(it=>cosineArtistKey(it.artist)===artistKey);
+  const exact=byArtist.find(isThisTrack);
+  if(exact?.id)return save(exact.id);
+  sameArtist=byArtist[0]?.id||null;
+  const releaseHits=await Promise.all([...releaseUrls,bcUrl].filter(Boolean).map(lookup));
+  for(const items of releaseHits){
+    const exactInRelease=items.find(isThisTrack);
+    if(exactInRelease?.id)return save(exactInRelease.id);
     if(!sameRelease&&items[0]?.id)sameRelease=items[0].id;
   }
   if(sameRelease)return save(sameRelease);
@@ -2459,8 +2461,7 @@ async function fetchCosineSimilar(cosineId){
 // Same artist already lives in the center column as its own node, so it's
 // filtered out here rather than shown as a duplicate "related" pick.
 // Anything missing the fields a card actually needs (a playable video, a
-// real Discogs release to Explore to) is dropped before spending a Discogs
-// call resolving it.
+// real Discogs release to Explore to) is dropped.
 //
 // COSINE_MIN_SCORE: Cosine's own similarity score (0-1) on each result was
 // never actually checked before — confirmed live 2026-08-03 via their
@@ -2468,7 +2469,7 @@ async function fetchCosineSimilar(cosineId){
 // confidence signal, not just metadata. A weak match (unrelated genre/vibe
 // slipping through, e.g. the Brazilian-jazz-under-a-techno-track case
 // reported live) is exactly the kind of thing a low score should catch
-// before it ever reaches Discogs verification, let alone the user.
+// before it ever reaches the user.
 const COSINE_MIN_SCORE=0.75;
 function filterCosineItems(items,np){
   const sourceArtistNorm=normalizeStr(np?.artistName||'');
@@ -2479,63 +2480,64 @@ function filterCosineItems(items,np){
     return normalizeStr(it.artist||'')!==sourceArtistNorm;
   });
 }
-const COSINE_RESOLVE_BATCH=4;
-// Stop once there are enough good results, rather than resolving every
-// candidate Cosine returned (up to 20) — each one costs a real Discogs
-// call (see resolveCosineCard), and dReq's own per-call retry/backoff on a
-// rate limit or shared-proxy contention (no personal Discogs token
-// connected — see getToken()) can be 15-45s BY ITSELF. Confirmed live
-// 2026-08-01: "Finding related tracks…" sitting for minutes traced back to
-// exactly this — up to 20 sequential Discogs calls, some individually
-// stuck retrying. Most releases resolve successfully on the first try, so
-// stopping at a good-enough count typically needs far fewer than all 20.
-const COSINE_TARGET_CARDS=8;
-// external_link is Cosine's own claimed Discogs release for this pick —
-// fetching that release directly gives its REAL artist credit, no name
-// matching or discography search involved (that's what made the removed
-// YouTube Mix path both expensive and error-prone). A Various Artists
-// release still needs the per-track credit though, same as
-// buildTrackEntries does for the tree itself.
-// Lets a genuine dReq failure (network blip, the shared Discogs throttle
-// queue, a burst of concurrent lookups from switching tracks quickly)
-// THROW rather than swallowing it into the same "null" a genuinely
-// un-attributable VA track returns — resolveCosineCards below needs to
-// tell those two cases apart, since only the second one is safe to cache
-// as a permanent zero.
-async function resolveCosineCard(item){
-  const m=(item.external_link||'').match(/\/release\/(\d+)/);
-  if(!m)return null;
-  const rd=await dReq('/releases/'+m[1]);
-  const artists=rd.artists||[];
-  const isVA=artists.some(a=>/^various$/i.test(a.name||''));
-  if(!isVA&&artists[0]){
-    return{...item,resolved:{type:'artist',discogsId:artists[0].id,discogsName:stripDiscogsSuffix(artists[0].name)}};
+// Explore on a Related pick needs the pick's real Discogs artist. That
+// used to be fetched for every pick BEFORE the list showed (one Discogs
+// call each, up to 20, behind the shared 15-a-minute pacing — the list
+// often took a minute or more). Since 2026-12-17 the picks show the moment
+// Cosine answers, and the artist is looked up only when it's needed: a
+// click on Explore, or a pick being played (for the player's own Explore).
+// Cosine's external_link is the pick's own Discogs release, so that's one
+// release fetch, no name guessing. A Various Artists release needs the
+// per-track credit, same as buildTrackEntries does for the tree; when even
+// that is missing, Explore falls back to a Discogs search on the name.
+// Keyed by release AND track title: on a Various Artists release two picks
+// share the release but not the artist.
+const relatedReleaseId=card=>(card.discogsUrl||'').match(/\/release\/(\d+)/)?.[1]||null;
+const relatedArtistKey=card=>'cosineartist:'+relatedReleaseId(card)+':'+normalizeStr(card.title||'');
+// Sync: what's already known for this pick, or undefined.
+const cachedRelatedArtist=card=>{
+  if(card.resolved)return card.resolved;
+  if(!relatedReleaseId(card))return undefined;
+  const cached=lsGet(relatedArtistKey(card));
+  return cached===null?undefined:cached||null;
+};
+const relatedArtistInFlight=new Map();
+const resolveRelatedArtist=(card,opts={})=>{
+  const known=cachedRelatedArtist(card);
+  if(known!==undefined)return Promise.resolve(known);
+  const releaseId=relatedReleaseId(card);
+  if(!releaseId)return Promise.resolve(null);
+  const key=relatedArtistKey(card);
+  if(!relatedArtistInFlight.has(key)){
+    relatedArtistInFlight.set(key,dReq('/releases/'+releaseId,{},opts).then(rd=>{
+      const artists=rd.artists||[];
+      const isVA=artists.some(a=>/^various$/i.test(a.name||''));
+      const trackNorm=normalizeStr(card.title||'');
+      const credit=!isVA&&artists[0]?artists[0]
+        :(rd.tracklist||[]).find(t=>t.title&&trackNorm&&normalizeStr(t.title)===trackNorm)?.artists?.[0];
+      const resolved=credit?{type:'artist',discogsId:credit.id,discogsName:stripDiscogsSuffix(credit.name)}:null;
+      lsSet(key,resolved||false);
+      return resolved;
+    }).finally(()=>relatedArtistInFlight.delete(key)));
   }
-  const trackNorm=normalizeStr(item.track||item.name||'');
-  const tl=(rd.tracklist||[]).find(t=>t.title&&trackNorm&&normalizeStr(t.title)===trackNorm);
-  const pt=tl?.artists?.[0];
-  if(pt)return{...item,resolved:{type:'artist',discogsId:pt.id,discogsName:stripDiscogsSuffix(pt.name)}};
-  return null; // can't confidently attribute this VA track — don't show it rather than guess
-}
-// Returns {cards,complete}. complete:false means at least one item hit a
-// real error (not just "couldn't attribute") — the caller must NOT persist
-// that result as the final answer, or a transient failure permanently
-// poisons this track's related tracks as empty (confirmed live 2026-08-01:
-// this was the actual bug behind "No related tracks found" showing for a
-// track that cosine.club's own site returns real results for).
-async function resolveCosineCards(items){
-  const out=[];
-  let complete=true;
-  for(let i=0;i<items.length&&out.length<COSINE_TARGET_CARDS;i+=COSINE_RESOLVE_BATCH){
-    const batch=items.slice(i,i+COSINE_RESOLVE_BATCH);
-    const settled=await Promise.allSettled(batch.map(resolveCosineCard));
-    settled.forEach(r=>{
-      if(r.status==='fulfilled'){if(r.value)out.push(r.value);}
-      else{complete=false;console.warn('Waxtree: Cosine card resolution failed (will retry):',r.reason?.message||r.reason);}
-    });
+  return relatedArtistInFlight.get(key);
+};
+// The Explore arrow on a Related card. Returns whether a node was opened,
+// so the card can say so when neither the release nor the name worked.
+const exploreRelated=async(card,branchId)=>{
+  let resolved=null;
+  try{resolved=await resolveRelatedArtist(card,{priority:Date.now(),reserved:true});}
+  catch(e){console.warn('Waxtree: Related pick artist lookup failed:',e?.message||e);}
+  if(!resolved){
+    try{
+      const hit=await resolveCorrelatedArtist(stripDiscogsSuffix(card.artist||''));
+      if(hit)resolved={type:'artist',discogsId:hit.id,discogsName:hit.name};
+    }catch(e){console.warn('Waxtree: Related pick name search failed:',e?.message||e);}
   }
-  return{cards:out,complete};
-}
+  if(!resolved)return false;
+  addNode(resolved.type,resolved.discogsId,resolved.discogsName,null,branchId);
+  return true;
+};
 let cosineIdLoading=new Set();
 let cosineResolveLoading=new Set();
 // Kicks off Cosine.club's own two-stage pipeline (track-id lookup, then
@@ -2556,17 +2558,13 @@ function ensureCosineRelatedLoading(np){
   }
   if(cachedId===false)return; // confirmed: no Cosine entry for this track
   const cosineId=cachedId;
-  const cardsKey='cosinecards:'+cosineId;
+  const cardsKey='cosinepicks:'+cosineId;
   if(lsGet(cardsKey))return;
   if(relatedGaveUp('cards:'+cosineId))return;
   if(!cosineResolveLoading.has(cosineId)&&!relatedOnCooldown('cards:'+cosineId)){
     cosineResolveLoading.add(cosineId);
     fetchCosineSimilar(cosineId)
-      .then(items=>resolveCosineCards(filterCosineItems(items,np)))
-      .then(({cards,complete})=>{
-        if(complete){lsSet(cardsKey,cards);relatedResetRetries('cards:'+cosineId);}
-        else relatedMarkFailed('cards:'+cosineId);
-      })
+      .then(items=>{lsSet(cardsKey,filterCosineItems(items,np));relatedResetRetries('cards:'+cosineId);})
       .catch(e=>{console.warn('Waxtree: Related by Cosine.club failed (will retry):',e?.message||e);relatedMarkFailed('cards:'+cosineId);})
       .then(()=>{cosineResolveLoading.delete(cosineId);renderRelatedTracks();});
   }
@@ -2578,13 +2576,14 @@ function renderRelatedTracks(){
 // ── Sticky Related Tracks list ─────────────────────────────
 // Asked for 2026-12-13 (a friend's suggestion, choices confirmed by the
 // user): the list no longer resets to the now-playing track's picks on
-// every track change. It holds RELATED_LIST_SIZE cards and keeps them —
-// across track changes, reloads and logins on this device — until each one
+// every track change. It holds RELATED_LIST_SIZE cards and keeps them
+// across track changes within a session, until each one
 // is either dismissed with its "x" or listened to. Only then does a free
 // slot get refilled, from Cosine picks similar to what's playing now
 // (seeds[0]); older seeds only fill in when the newest one has nothing new
 // left. Anything dismissed, listened or already in History never comes back.
-// Stored per account in localStorage, not in the cloud-synced core payload.
+// Only `used` is stored, per account in localStorage (not in the
+// cloud-synced core payload).
 const RELATED_LIST_SIZE=8,RELATED_SEEDS_MAX=10,RELATED_USED_MAX=500;
 let relatedList=null,relatedListKey=null;
 function getRelatedList(){
@@ -2593,16 +2592,20 @@ function getRelatedList(){
     relatedListKey=key;
     let saved=null;
     try{saved=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+    // A new session (page load, sign-in) starts with an empty list that
+    // fills from the first track played (asked for 2026-12-17: picks left
+    // over from last time showed up while nothing was playing). Only the
+    // dismissed/listened memory carries over, so those never come back.
     relatedList={
-      cards:Array.isArray(saved?.cards)?saved.cards:[],
+      cards:[],
       used:Array.isArray(saved?.used)?saved.used:[],   // videoIds dismissed or listened
-      seeds:Array.isArray(saved?.seeds)?saved.seeds:[], // Cosine ids of played tracks, newest first
+      seeds:[], // Cosine ids of tracks played this session, newest first
     };
   }
   return relatedList;
 }
 function saveRelatedList(){
-  try{localStorage.setItem(relatedListKey,JSON.stringify(relatedList));}
+  try{localStorage.setItem(relatedListKey,JSON.stringify({used:relatedList.used}));}
   catch(e){console.warn('Waxtree: could not persist the Related Tracks list:',e);}
 }
 function cosineItemToCard(item){
@@ -2637,13 +2640,13 @@ function fillRelatedList(){
     list.seeds=[seedId,...list.seeds.filter(id=>id!==seedId)].slice(0,RELATED_SEEDS_MAX);
     changed=true;
   }
-  const waiting=np&&(seedId===undefined?!relatedGaveUp('id:'+np.trackId):seedId&&!lsGet('cosinecards:'+seedId)&&!relatedGaveUp('cards:'+seedId));
+  const waiting=np&&(seedId===undefined?!relatedGaveUp('id:'+np.trackId):seedId&&!lsGet('cosinepicks:'+seedId)&&!relatedGaveUp('cards:'+seedId));
   if(!waiting&&list.cards.length<RELATED_LIST_SIZE){
     const taken=new Set([...list.cards.map(c=>c.videoId),...list.used]);
     if(np?.videoId)taken.add(np.videoId);
     st.history.forEach(h=>{if(h.videoId)taken.add(h.videoId);});
     for(const id of list.seeds){
-      for(const item of lsGet('cosinecards:'+id)||[]){
+      for(const item of lsGet('cosinepicks:'+id)||[]){
         if(list.cards.length>=RELATED_LIST_SIZE)break;
         if(!item.video_id||taken.has(item.video_id)||st.listens['cosine:'+item.video_id]?.badged)continue;
         taken.add(item.video_id);
@@ -2658,14 +2661,15 @@ function fillRelatedList(){
 }
 function getRelatedView(){
   const np=st.nowPlaying;
-  if(np)ensureCosineRelatedLoading(np);
+  // Nothing playing, nothing shown: the picks belong to what's playing.
+  if(!np)return{status:'',cards:[]};
+  ensureCosineRelatedLoading(np);
   const list=fillRelatedList();
   if(list.cards.length)return{status:'',cards:list.cards};
-  if(!np)return{status:'Play something to see picks',cards:[]};
   const cachedId=cosineIdMap[np.trackId];
   if(cachedId===undefined)return{status:relatedGaveUp('id:'+np.trackId)?'Couldn\'t load related tracks — try again later':'Looking up track…',cards:[]};
   if(cachedId===false)return{status:'No related tracks found',cards:[]};
-  const cards=lsGet('cosinecards:'+cachedId);
+  const cards=lsGet('cosinepicks:'+cachedId);
   if(cards)return{status:cards.length?'No new related tracks — keep digging':'No related tracks found',cards:[]};
   return{status:relatedGaveUp('cards:'+cachedId)?'Couldn\'t load related tracks — try again later':'Finding related tracks…',cards:[]};
 }
@@ -7210,10 +7214,20 @@ function getBandcampDirect(artist,label,title,catno,knownBandUrl){
   if(!bandcampInFlight.has(ck))fetchBandcampDirect(ck,artist,label,title,catno,knownBandUrl);
   return null;
 }
-function registerRelatedTrack(card){
-  discoveredTracks[card.playId]={id:card.playId,videoId:card.videoId,title:card.title,trackArtistName:card.artist,thumbUrl:card.thumbUrl,duration:null,resolved:card.resolved,discogsUrl:card.discogsUrl,cosineId:card.cosineId};
-}
-function playRelated(card){registerRelatedTrack(card);doPlay(card.playId,card.videoId,card.title,card.artist);}
+const registerRelatedTrack=card=>{
+  discoveredTracks[card.playId]={id:card.playId,videoId:card.videoId,title:card.title,trackArtistName:card.artist,thumbUrl:card.thumbUrl,duration:null,resolved:cachedRelatedArtist(card)||undefined,discogsUrl:card.discogsUrl,cosineId:card.cosineId};
+};
+// The player's Explore reads `resolved` (getExploreTargets), so a played
+// pick gets its artist looked up in the background — one Discogs call.
+const playRelated=card=>{
+  registerRelatedTrack(card);
+  doPlay(card.playId,card.videoId,card.title,card.artist);
+  if(discoveredTracks[card.playId].resolved)return;
+  resolveRelatedArtist(card).then(resolved=>{
+    const track=discoveredTracks[card.playId];
+    if(resolved&&track){track.resolved=resolved;rr();}
+  }).catch(e=>console.warn('Waxtree: Related pick artist lookup failed:',e?.message||e));
+};
 // GenreYearResults renders real ReleaseCard/TrackRow rows — same as any
 // artist/label page — instead of a lightweight custom card, so every
 // track gets its own working play button (correctly colored once a video
@@ -7286,7 +7300,7 @@ export const waxTreeActions={
   getDigitalLibraryEntries,groupTracksByRelease,handleDiscogsCallback,inDiscogsCollection,inDiscogsWantlist,isOwned,linkLibrary,logQueue,
   liveSearchTick,matchLibraryWithDiscogs,moveNodeToBranch,mutateState,nodeFullyExplored,parseGenreYearChipName,parseYoutubeUrlInput,pickResult,removeChip,removeExploreYear,
   fetchGenreYearReleaseDetails,getGenreYearReleaseDetail,
-  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,dismissRelated,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,
+  playAdjacentTrack,playAudioPreview,playRelated,registerRelatedTrack,dismissRelated,exploreRelated,removeBranch,removeNode,removeTag,renameBranch,reorderBranch,repositionNode,retryGenreYearNode,retryNode,
   resolveStoreUrl,selectNode,setTheme,stopPlay,submitYoutubeLink,syncDiscogsAccount,syncYtPlayer,toggleExploreStyle,toggleFollow,toggleLike,togglePin,uploadAvatar,
   ytGetSnapshot,ytSeekFraction,ytTogglePlayPause,
   badgeListened,baseTitleKey,extractRemixCandidate,getCloneRelease,getDeejayRelease,getDeezerRelease,getDeezerPreviewUrl,getHardwaxAudioBlobUrl,getHardwaxAudioPreview,getHardwaxComment,getResolvedRemixArtist,getYoyakuRelease,matchCloneTrack,matchDeejayTrack,matchDeezerTrack,matchYoyakuTrack,normalizeStr,playDeezerPreview,
