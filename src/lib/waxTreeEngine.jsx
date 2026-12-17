@@ -7018,70 +7018,28 @@ function logQueue(track,node){
   logEvent('queue',{track_id:track.id,title:track.title,artist:track.artistName,genre:track.genre||null,year:track.year||null,
     node_type:node?.type||null,node_discogs_id:node?.discogsId||null,node_name:node?.name||null});
 }
-// On click, when no confirmed page is known yet. The fallback search uses
-// "artist title", not the title alone: a bare EP title finds every release
-// with that name, the artist next to it lands the right one in the first
-// results (reported 2026-12-16 for Beatport). A release the proactive
-// check already searched without a match goes straight to that search.
-async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl,trackTitles}){
+// On click, when no confirmed page is known yet. The search uses "artist
+// title", not the title alone: a bare EP title finds every release with
+// that name, the artist next to it lands the right one in the first
+// results (reported 2026-12-16 for Beatport).
+//
+// Beatport is search-only since 2026-12-17: beatport.com blocks server
+// requests (Cloudflare) and its API needs partner credentials, so the only
+// way to know the exact page in advance was Google via Serper, which is
+// paid and ran out of credits. The user chose the free "artist title"
+// search over paying. supabase/functions/bp-search-v2 (verified matching,
+// track-title fallback) stays deployed for the day that changes.
+async function resolveStoreUrl(source,{artist,label,title,catno,knownBandUrl}){
   const who=(!artist||/^various( artists)?$/i.test(artist.trim()))?(label||''):artist;
   const query=encodeURIComponent(`${who} ${title}`.trim());
-  const fallback=source==='bc'
-    ?`https://bandcamp.com/search?q=${query}&item_type=a`
-    :`https://www.beatport.com/search?q=${query}`;
-  const ck=source==='bc'?bandcampCacheKey(artist,label,title,catno):beatportCacheKey(artist,label,title,catno);
-  if(lsGet(ck)===false)return fallback;
+  if(source!=='bc')return `https://www.beatport.com/search?q=${query}`;
+  const fallback=`https://bandcamp.com/search?q=${query}&item_type=a`;
+  // Already searched by the proactive check without a match: straight to the search.
+  if(lsGet(bandcampCacheKey(artist,label,title,catno))===false)return fallback;
   try{
-    const{data}=await sb.functions.invoke(source==='bc'?'bc-search-v2':'bp-search-v2',{body:{artist,label,title,catno,knownBandUrl,tracks:trackTitles}});
+    const{data}=await sb.functions.invoke('bc-search-v2',{body:{artist,label,title,catno,knownBandUrl}});
     return data?.tracks?.[0]?.url||fallback;
-  }catch(error){console.error(`[${source.toUpperCase()} error]`,error?.message||error);return fallback;}
-}
-// The Bandcamp store button already highlights itself when bc-search
-// found a real, cross-verified release URL (see ReleaseCard's own
-// bandcampDirect) — Beatport had no equivalent: its button always looked
-// the same whether the click was about to land on the exact release or
-// fall through to a generic beatport.com search, because resolveStoreUrl()
-// only ever runs reactively, on click. This makes the same check
-// (same full cascade, Serper included — bp-search has no independent way
-// to verify a candidate the way bc-search cross-checks against Discogs, so
-// a weaker free-only proactive check would routinely disagree with what
-// clicking actually finds; confirmed live 2026-08-27 on the exact release
-// this feature was requested for) run proactively too, so the button can
-// look different beforehand, not just after clicking. Serper is a paid
-// API and this now runs per release card rendered, not per click — kept
-// affordable by caching hard: 30 days (lsGet/lsSet's own CT2_TTL_MS), so
-// a given release is only ever searched once per browser per month.
-const beatportInFlight=new Set();
-// v3 (2026-12-17): bp-search-v2 verifies each candidate's title and
-// credits instead of trusting the first Beatport link, and falls back to
-// one of the release's track titles; older entries are re-checked once.
-function beatportCacheKey(artist,label,title,catno){
-  return 'bp:v3:'+normalizeStr(artist||'')+'|'+normalizeStr(label||'')+'|'+normalizeStr(title||'')+'|'+normalizeStr(catno||'');
-}
-async function fetchBeatportDirect(ck,artist,label,title,catno,trackTitles){
-  beatportInFlight.add(ck);
-  try{
-    const{data,error}=await sb.functions.invoke('bp-search-v2',{body:{artist,label,title,catno,tracks:trackTitles}});
-    if(error)throw new Error(error.message);
-    const url=data?.tracks?.[0]?.url||null;
-    lsSet(ck,url||false); // lsGet/lsSet can't store a bare null — false means "checked, nothing found", same convention as getResolvedRemixArtist
-    rr();
-  }catch{
-    // Network/edge-function failure — leave uncached so a later render
-    // can retry instead of failing permanently.
-  }finally{
-    beatportInFlight.delete(ck);
-  }
-}
-// Synchronous cache lookup for use inside ReleaseCard's render — same
-// self-triggering pattern as getResolvedRemixArtist/getHardwaxComment.
-function getBeatportDirect(artist,label,title,catno,trackTitles){
-  if(!title||(!artist&&!label))return null;
-  const ck=beatportCacheKey(artist,label,title,catno);
-  const cached=lsGet(ck);
-  if(cached!==null)return cached||null; // false -> null
-  if(!beatportInFlight.has(ck))fetchBeatportDirect(ck,artist,label,title,catno,trackTitles);
-  return null; // still checking — the button just shows its plain, non-highlighted state until this resolves and rr() re-renders
+  }catch(error){console.error('[BC error]',error?.message||error);return fallback;}
 }
 // Proactive per-release Bandcamp check, so the button shows a confirmed
 // page before it's clicked. It used to run only after a cheap local scan
@@ -7202,7 +7160,7 @@ function getExploreTargets(trackId,artistName){
 export const waxTreeActions={
   addBranch,addNode,addTag,ancestry,addExploreYear,addGenreYearNode,applyFilters,computeDiggingHeroes,connectDiscogs,disconnectDiscogs,doPlay,doSearch,fetchBandcamp,
   fetchBandcampOnly,getBandcampOnly,fetchBcOnlyReleaseDetails,getBcOnlyReleaseDetail,
-  exploreCorrelatedArtist,findTrack,findTrackContext:findTrackAndNode,genreColor,getAvatarUrl,getBandcampArtistUrl,getBandcampDirect,getBeatportDirect,getBranch,getExploreTargets,getGenreFocus,getLevelFromCount,getNode,getProgressToNext,getRelatedView,getTrackVideo,isNoEmbedVideo,
+  exploreCorrelatedArtist,findTrack,findTrackContext:findTrackAndNode,genreColor,getAvatarUrl,getBandcampArtistUrl,getBandcampDirect,getBranch,getExploreTargets,getGenreFocus,getLevelFromCount,getNode,getProgressToNext,getRelatedView,getTrackVideo,isNoEmbedVideo,
   getDigitalLibraryEntries,groupTracksByRelease,handleDiscogsCallback,inDiscogsCollection,inDiscogsWantlist,isOwned,linkLibrary,logQueue,
   liveSearchTick,matchLibraryWithDiscogs,moveNodeToBranch,mutateState,nodeFullyExplored,parseGenreYearChipName,parseYoutubeUrlInput,pickResult,removeChip,removeExploreYear,
   fetchGenreYearReleaseDetails,getGenreYearReleaseDetail,

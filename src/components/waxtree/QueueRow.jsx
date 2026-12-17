@@ -14,7 +14,6 @@ export const QueueRow = ({ track, state, actions, onRemove, showMove }) => {
   // already IS one specific track (same distinction the old BuyMenu's
   // resolveStoreUrl call only made on click, never before).
   const bandcampDirect = actions.getBandcampDirect(artist, label, track.title);
-  const beatportDirect = actions.getBeatportDirect(artist, label, track.title);
 
   // A queued track (playlist, Likes) has already been pulled out of its
   // original release's sibling context — no node, no isLabel, no other
@@ -56,7 +55,7 @@ export const QueueRow = ({ track, state, actions, onRemove, showMove }) => {
       )}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
         <StoreButton source="bc" directUrl={bandcampDirect} releaseTitle={track.title} artist={artist} label={label} actions={actions} />
-        <StoreButton source="bp" directUrl={beatportDirect} releaseTitle={track.title} artist={artist} label={label} actions={actions} />
+        <StoreButton source="bp" releaseTitle={track.title} artist={artist} label={label} actions={actions} />
         {track.discogsUrl && (
           <a href={track.discogsUrl} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[20px] border-[1.5px] border-border px-[11px] py-[5px] text-[11px] text-muted-foreground transition-colors hover:border-primary hover:text-primary">
             Discogs<ArrowUpRight className="size-3" />
