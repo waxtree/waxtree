@@ -1,27 +1,19 @@
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { DashboardRow } from '@/components/dashboard/DashboardRow';
-import { FREQUENCY_PHRASE } from '@/lib/dashboardProfile';
-import { ROLE_OPTIONS } from '@/lib/onboardingContent';
 import { useDashboard } from '@/lib/useDashboard';
 import { buttonSecondary } from '@/lib/waxtreeUi';
 
-const depthBlurb = depth => {
-  if (depth >= 0.85) return 'Deep cuts — the obvious neighbours of your favourites are left out.';
-  if (depth >= 0.6) return "Going past your favourites' own circle, into what sounds like them.";
-  if (depth >= 0.4) return 'A mix of close family and a little further out.';
-  return 'The essentials and the close family of your favourites.';
-};
-
 // The Home view and the landing page after login: strings of suggested
 // records built from the onboarding taste data. It stays mounted under the
-// workspace — digging covers it (see CenterPanel).
+// workspace — digging covers it (see CenterPanel). Just the date and the
+// music up here: the role / digging-frequency line moved to the profile
+// (ProfileDiggerInfo) on 2026-12-17, at the user's request.
 export const Dashboard = ({ state, actions }) => {
-  const { rows, building, loading, allFailed, empty, shuffle, retry, profile } = useDashboard(state, actions);
+  const { rows, building, loading, allFailed, empty, shuffle, retry } = useDashboard(state, actions);
   // Which record is open, keyed by its string too, so the same release in two
   // strings can't open twice.
   const [open, setOpen] = useState(null);
-  const role = ROLE_OPTIONS.find(option => option.value === state.onboarding.role)?.title;
   const hasGenres = state.onboarding.genres.length > 0;
 
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -32,9 +24,6 @@ export const Dashboard = ({ state, actions }) => {
         <div className="min-w-0">
           <p className="text-[13px] text-muted-foreground">{today}</p>
           <h1 className="mt-0.5 font-heading text-[34px] font-bold leading-[1.1] max-sm:text-2xl">Today&apos;s digs</h1>
-          <p className="mt-2 max-w-[70ch] text-sm leading-6 text-muted-foreground">
-            {role ? <><span className="font-medium text-foreground">{role}</span>, digging</> : 'Digging'} {FREQUENCY_PHRASE[profile.frequency]}. {depthBlurb(profile.depth)}
-          </p>
         </div>
         {hasGenres && (
           <button type="button" onClick={shuffle} disabled={loading} className={buttonSecondary}>

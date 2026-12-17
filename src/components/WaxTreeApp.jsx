@@ -4,6 +4,7 @@ import { CookieBanner, ThemeFrame } from '@/components/AppChrome';
 import { FavoritePicker } from '@/components/onboarding/FavoritePicker';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { OnboardingLoading } from '@/components/onboarding/OnboardingLoading';
+import { ProfileDiggerInfo } from '@/components/profile/ProfileDiggerInfo';
 import { Tour } from '@/components/tour/Tour';
 import { LabelIcon } from '@/components/waxtree/icons/LabelIcon';
 import { CenterPanel } from '@/components/waxtree/CenterPanel';
@@ -193,6 +194,7 @@ const ProfileModal = ({ state, session, actions }) => {
       <div className="flex flex-col items-center gap-2 border-b border-border py-4">
         {avatar ? <img className="size-20 rounded-full object-cover" src={avatar} alt="" /> : <div className="flex size-20 items-center justify-center rounded-full bg-secondary text-2xl font-bold text-primary">{username.slice(0, 2).toUpperCase()}</div>}
         <strong className="text-base">{username}</strong>
+        <ProfileDiggerInfo onboarding={state.onboarding} />
       </div>
       <div className="border-b border-border pb-4">
         <span className="mb-2 block text-[10px] font-bold uppercase text-muted-foreground/70">Favorite Artists</span>
