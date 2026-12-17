@@ -1839,7 +1839,14 @@ let bcOnlyCacheMap={}; // nodeId → {status:'loading'|'unresolved'|'done'|'erro
 let pending=false,storeVersion=0,engineReady=false;
 const reactListeners=new Set();
 function notifyReact(){storeVersion++;reactListeners.forEach(listener=>listener());}
-function rr(){saveSt();if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;notifyReact();});}
+// A hidden tab gets no animation frames at all, so the render waits on a
+// timer there instead — otherwise the next track (auto-next when one ends,
+// while the user is on a Bandcamp tab) wouldn't start until they came back.
+function rr(){
+  saveSt();if(pending)return;pending=true;
+  const paintNow=()=>{pending=false;notifyReact();};
+  if(document.hidden)setTimeout(paintNow,0);else requestAnimationFrame(paintNow);
+}
 // Text inputs that get torn down and rebuilt on every paint() like
 // everything else — without this, typing into one loses focus after each
 // character, since the freshly-rebuilt element is a different DOM node than
@@ -2676,6 +2683,17 @@ function getRelatedView(){
 
 // ── YouTube ────────────────────────────────────────────────
 let ytPlayer=null,ytTid=null,ytTitle='',ytArtist='';
+// Whether the user wants the mini player playing right now. Set true only
+// right before our own playVideo() calls (a new track starting, the play
+// button); set false by the pause button and by ANY pause, whatever caused
+// it. A PLAYING state that shows up while this is false is a resume nobody
+// asked for — the YouTube iframe or Chrome restarting a paused track on its
+// own after sleep, screen lock or a browser relaunch (reported 2026-09-14,
+// -15, -22) — and gets paused right back. This replaces the old pause on
+// tab-hide, which also stopped the music whenever another tab opened (a
+// Bandcamp/Beatport link, reported 2026-12-17). A buffering stall or a seek
+// never passes through PAUSED, so neither trips it.
+let ytWantPlaying=false;
 // discoveredTracks holds tracks surfaced by Related Tracks (see below) —
 // they don't belong to any open node, so the tree scan above can't see
 // them. Without this fallback, playing a suggested track would make it
@@ -3401,9 +3419,16 @@ function createYtPlayer(){
     // loaded and paused instead of resuming on its own.
     playerVars:{autoplay:0,modestbranding:1,rel:0,fs:0,controls:0,disablekb:1,iv_load_policy:3},
     events:{
-      onReady(e){e.target.playVideo();},
+      onReady(e){ytWantPlaying=true;e.target.playVideo();},
       onStateChange(e){
-        if(e.data===YT.PlayerState.PLAYING)tryBadge();
+        if(e.target!==ytPlayer)return; // a player already replaced by the next track
+        if(e.data===YT.PlayerState.PAUSED)ytWantPlaying=false;
+        else if(e.data===YT.PlayerState.PLAYING){
+          if(!ytWantPlaying){e.target.pauseVideo();return;}
+          tryBadge();
+        }
+        // Finished on its own: the next track starts, same as pressing Next.
+        else if(e.data===YT.PlayerState.ENDED)playAdjacentTrack(1);
       },
       onError(e){
         const np=st.nowPlaying;
@@ -3441,22 +3466,6 @@ function showYtFallback(msg,np){
   rr();
 }
 function killYt(){if(ytPlayer){ytPlayer.destroy();ytPlayer=null;}}
-// Reported live 2026-09-14/15, repeatable on every hide/show cycle (not
-// just a long system sleep) across two separate Chrome sessions: whatever
-// was loaded in the mini player — even merely paused, not actively
-// playing — silently resumed the instant the tab became visible again,
-// with no click. createYtPlayer's own autoplay:0 fix (see its comment)
-// only closed the door on OUR code somehow reconstructing the player on
-// its own; it does nothing about the YouTube iframe's OWN internal resume
-// behavior once it regains visibility — that happens entirely inside a
-// third-party embed our JS can't observe or prevent from in here. The one
-// lever fully in our control: force a pause ourselves the instant the tab
-// goes hidden, so there's nothing left mid-playback for the iframe (or
-// Chrome, or anything else) to resume once it's visible again — starting
-// it back up always needs a real click after that.
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden')ytPlayer?.pauseVideo?.();
-});
 // Imperative, read-on-demand player access for the custom transport bar
 // (YtCustomControls.jsx) — deliberately NOT routed through st/rr(). That
 // component polls this every 500ms on its own; funnelling position updates
@@ -3474,7 +3483,8 @@ function ytSeekFraction(fraction){
 }
 function ytTogglePlayPause(){
   if(!ytPlayer?.getPlayerState)return;
-  if(ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();else ytPlayer.playVideo();
+  if(ytPlayer.getPlayerState()===YT.PlayerState.PLAYING){ytWantPlaying=false;ytPlayer.pauseVideo();}
+  else{ytWantPlaying=true;ytPlayer.playVideo();}
 }
 function doPlay(trackId,videoId,title,artistName){
   killYt();

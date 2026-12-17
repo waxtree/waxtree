@@ -46,15 +46,9 @@ export const AudioPreviewControls = ({ trackId, mp3Url, source, deezerId, title,
     setPlaying(false);
   }, [trackId]);
 
-  // Same fix as the YouTube player (see the engine's own visibilitychange
-  // listener next to killYt) — force a pause the instant the tab goes
-  // hidden, so nothing is left mid-playback for the tab regaining
-  // visibility to resume on its own.
-  useEffect(() => {
-    const onVisibility = () => { if (document.visibilityState === 'hidden') audioRef.current?.pause(); };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, []);
+  // No pause when the tab goes hidden (there was one until 2026-12-17): it
+  // stopped the music whenever a store link opened in a new tab. A plain
+  // <audio> element never resumes on its own, so it isn't needed here.
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -76,10 +70,13 @@ export const AudioPreviewControls = ({ trackId, mp3Url, source, deezerId, title,
     // preview never got marked Listened at all before this.
     const onPlay = () => { setPlaying(true); actions.badgeListened(trackId, title, artistName); };
     const onPause = () => setPlaying(false);
+    // Finished on its own: the next track starts, same as pressing Next.
+    const onEnded = () => actions.playAdjacentTrack(1);
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('loadedmetadata', onTime);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
     // Deezer's own signed preview url expires ~12 min after issue (see
     // getDeezerPreviewUrl) and silently re-fetches a fresh one in the
     // background once it does — a genuinely different blobUrl string for
@@ -101,6 +98,7 @@ export const AudioPreviewControls = ({ trackId, mp3Url, source, deezerId, title,
       audio.removeEventListener('loadedmetadata', onTime);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onEnded);
     };
   }, [blobUrl]);
 

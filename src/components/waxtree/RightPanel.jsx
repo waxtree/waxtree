@@ -61,7 +61,14 @@ export const RightPanel = ({ state, actions }) => {
           </div>
           {playing.videoId && !state.ytError ? (
             <>
-              <div className="aspect-video w-full bg-black max-sm:mx-auto max-sm:w-[220px]"><div id="yt-iframe-host" className="h-full w-full" /></div>
+              {/* The transparent button over the video takes the clicks
+                  that would otherwise reach YouTube's own player, so a
+                  click there goes through ytTogglePlayPause — the engine
+                  undoes any resume it didn't start itself (ytWantPlaying). */}
+              <div className="relative aspect-video w-full bg-black max-sm:mx-auto max-sm:w-[220px]">
+                <div id="yt-iframe-host" className="h-full w-full" />
+                <button type="button" aria-label="Play/pause" onClick={actions.ytTogglePlayPause} className="absolute inset-0 cursor-pointer" />
+              </div>
               {/* The full-width desktop panel has room for this extra
                   scrub-bar overlay; the mobile bar is deliberately just
                   the essentials (see this component's own top comment).
