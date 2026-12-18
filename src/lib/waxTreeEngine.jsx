@@ -1,5 +1,6 @@
 import { SUPABASE_KEY as SB_KEY, SUPABASE_URL as SB_URL, supabase as sb } from './supabase';
 import { catalogObserveBandcampDiscography, catalogObserveBandcampRelease, catalogObserveDiscogs } from './catalogWriter';
+import { heardKey, markHeard } from './heard';
 import { applyCatalogVideoIds, catalogLabelArtistNames, catalogLoadArtist, catalogLoadLabel, catalogLoadReleases, releaseIdOf } from './catalogReader';
 
 // ── Token ──────────────────────────────────────────────────
@@ -2710,9 +2711,20 @@ function findTrack(id){for(const n of st.nodes){const t=n.data?.tracks?.find(t=>
 // no ytTid of its own to read. Confirmed live 2026-09-04: a track played
 // only via its Hard Wax preview never got the Listened badge at all,
 // since this whole mechanism was wired to the YouTube player alone.
+// The played track itself, wherever it lives: an open node, a Related pick,
+// or a record opened on the dashboard (genreYearReleaseCache).
+const findPlayedTrack=trackId=>findTrack(trackId)
+  ||Object.values(genreYearReleaseCache).flatMap(entry=>entry.tracks||[]).find(t=>t.id===trackId)||null;
 function badgeListened(trackId,title,artist){
-  if(!trackId||st.listens[trackId]?.badged)return;
-  st.listens[trackId]={badged:true};
+  if(!trackId)return;
+  const played=findPlayedTrack(trackId);
+  if(st.listens[trackId]?.badged){
+    // Heard before the shared key existed (see heard.js): add it on replay.
+    const key=heardKey(played);
+    if(key&&!st.listens[key]){st.listens[key]={badged:true};rr();}
+    return;
+  }
+  markHeard(st.listens,played||{id:trackId});
   // A listened pick leaves the sticky Related Tracks list (see fillRelatedList).
   const playingVideo=st.nowPlaying?.videoId;
   retireRelatedCards(c=>c.playId===trackId||(!!playingVideo&&c.videoId===playingVideo));

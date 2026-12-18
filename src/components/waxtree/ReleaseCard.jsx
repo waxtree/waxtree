@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GenreList } from '@/components/waxtree/GenreList';
 import { StoreButton } from '@/components/waxtree/StoreButton';
 import { TrackRow } from '@/components/waxtree/TrackRow';
+import { isHeard } from '@/lib/heard';
 import { useDismiss } from '@/lib/useDismiss';
 import { pillLinkNeutral } from '@/lib/waxtreeUi';
 
@@ -18,7 +19,7 @@ export const ReleaseCard = ({ group, node, isLabel, state, actions }) => {
   const [openPlaylist, setOpenPlaylist] = useState(null);
   const [exploreOpen, setExploreOpen] = useState(false);
   const exploreRef = useDismiss(exploreOpen, () => setExploreOpen(false));
-  const allPlayed = tracks.length > 0 && tracks.every(track => state.listens[track.id]?.badged);
+  const allPlayed = tracks.length > 0 && tracks.every(track => isHeard(state.listens, track));
   const listened = state.alreadyListened.includes(group.key);
   let primaryArtist = null;
   let variousArtists = false;

@@ -1,6 +1,7 @@
 import { Check, Headphones, Heart, MoreHorizontal, Play, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { PlaylistDrop } from '@/components/waxtree/PlaylistDrop';
+import { isHeard, markHeard } from '@/lib/heard';
 import { useAudioPreviewSource } from '@/lib/useAudioPreviewSource';
 import { useDismiss } from '@/lib/useDismiss';
 import { markerPill } from '@/lib/waxtreeUi';
@@ -35,7 +36,7 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
     owned && { key: 'owned', text: 'In your library', className: 'border-primary/40 bg-primary/10 text-primary' },
     actions.inDiscogsCollection(track) && { key: 'collection', text: 'In collection', className: 'border-[#8A5A12]/40 bg-[#8A5A12]/10 text-[#8A5A12] dark:border-[#E2B064]/45 dark:bg-[#E2B064]/12 dark:text-[#E2B064]' },
     actions.inDiscogsWantlist(track) && { key: 'wantlist', text: 'Wantlist', className: 'border-[#2F4F6E]/40 bg-[#2F4F6E]/10 text-[#2F4F6E] dark:border-[#9DB8D6]/45 dark:bg-[#9DB8D6]/12 dark:text-[#9DB8D6]' },
-    state.listens[track.id]?.badged && { key: 'heard', text: 'Heard', icon: true, className: 'border-accent-foreground/25 bg-accent/70 text-accent-foreground dark:border-accent/40 dark:bg-accent/15 dark:text-accent' },
+    isHeard(state.listens, track) && { key: 'heard', text: 'Heard', icon: true, className: 'border-accent-foreground/25 bg-accent/70 text-accent-foreground dark:border-accent/40 dark:bg-accent/15 dark:text-accent' },
   ].filter(Boolean);
   const iconButton = 'flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-card focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
@@ -83,7 +84,7 @@ export const TrackRow = ({ track, node, isLabel, primaryArtist, state, actions, 
             </button>
             {helpOpen && (
               <div className="absolute right-0 top-full z-50 mt-1 min-w-[200px] overflow-hidden rounded-md border border-border bg-popover p-1 text-[13px] shadow-[var(--wt-shadow)]">
-                <button type="button" onClick={() => { actions.mutateState(value => { value.listens[track.id] = { badged: true }; }); setHelpOpen(false); }} className="block w-full rounded-sm px-2.5 py-2 text-left hover:bg-secondary">Mark as heard</button>
+                <button type="button" onClick={() => { actions.mutateState(value => { markHeard(value.listens, track); }); setHelpOpen(false); }} className="block w-full rounded-sm px-2.5 py-2 text-left hover:bg-secondary">Mark as heard</button>
                 <button
                   type="button"
                   onClick={() => {
