@@ -2611,6 +2611,15 @@ function getRelatedList(){
   }
   return relatedList;
 }
+// Stopping the mini player ends the run of picks too (asked for
+// 2026-12-18): the next track played starts a fresh list from its own
+// picks instead of bringing back the cards from before the stop. Like a new
+// session, only the dismissed/listened memory stays.
+const resetRelatedList=()=>{
+  const list=getRelatedList();
+  list.cards=[];
+  list.seeds=[];
+};
 function saveRelatedList(){
   try{localStorage.setItem(relatedListKey,JSON.stringify({used:relatedList.used}));}
   catch(e){console.warn('Waxtree: could not persist the Related Tracks list:',e);}
@@ -3500,7 +3509,9 @@ function doPlay(trackId,videoId,title,artistName){
 function stopPlay(){
   killYt();
   st.ytError=null;
-  st.nowPlaying=null;rr();
+  st.nowPlaying=null;
+  resetRelatedList();
+  rr();
 }
 // Mirrors doPlay's shape, for the "not on YouTube at all" fallback —
 // Hard Wax, then Yoyaku, then Deejay.de, then Clone.nl (see each
