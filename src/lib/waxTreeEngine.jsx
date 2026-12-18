@@ -2580,18 +2580,17 @@ function renderRelatedTracks(){
   notifyReact();
 }
 
-// ── Sticky Related Tracks list ─────────────────────────────
-// Asked for 2026-12-13 (a friend's suggestion, choices confirmed by the
-// user): the list no longer resets to the now-playing track's picks on
-// every track change. It holds RELATED_LIST_SIZE cards and keeps them
-// across track changes within a session, until each one
-// is either dismissed with its "x" or listened to. Only then does a free
-// slot get refilled, from Cosine picks similar to what's playing now
-// (seeds[0]); older seeds only fill in when the newest one has nothing new
-// left. Anything dismissed, listened or already in History never comes back.
-// Only `used` is stored, per account in localStorage (not in the
+// ── Related Tracks list ────────────────────────────────────
+// RELATED_LIST_SIZE cards, all Cosine picks for the track playing now.
+// History: 2026-12-13 the list was made sticky across track changes (a
+// friend's suggestion); 2026-12-18 the user asked for it to follow every
+// track again — tried live, a new track kept showing the first track's
+// picks. What stayed from the sticky version: a card dismissed with its
+// "x" or listened to frees its slot for the next pick of the same track,
+// and never comes back (`used`, with History and Listened, filters every
+// fill). Only `used` is stored, per account in localStorage (not in the
 // cloud-synced core payload).
-const RELATED_LIST_SIZE=8,RELATED_SEEDS_MAX=10,RELATED_USED_MAX=500;
+const RELATED_LIST_SIZE=8,RELATED_USED_MAX=500;
 let relatedList=null,relatedListKey=null;
 function getRelatedList(){
   const key='wt-related-list:'+(wtSession?.user?.id||'anon');
@@ -2605,20 +2604,18 @@ function getRelatedList(){
     // dismissed/listened memory carries over, so those never come back.
     relatedList={
       cards:[],
-      used:Array.isArray(saved?.used)?saved.used:[],   // videoIds dismissed or listened
-      seeds:[], // Cosine ids of tracks played this session, newest first
+      used:Array.isArray(saved?.used)?saved.used:[], // videoIds dismissed or listened
+      forTrack:null, // trackId the cards were picked for
     };
   }
   return relatedList;
 }
-// Stopping the mini player ends the run of picks too (asked for
-// 2026-12-18): the next track played starts a fresh list from its own
-// picks instead of bringing back the cards from before the stop. Like a new
-// session, only the dismissed/listened memory stays.
+// Stopping the mini player clears the list; like a new session, only the
+// dismissed/listened memory stays.
 const resetRelatedList=()=>{
   const list=getRelatedList();
   list.cards=[];
-  list.seeds=[];
+  list.forTrack=null;
 };
 function saveRelatedList(){
   try{localStorage.setItem(relatedListKey,JSON.stringify({used:relatedList.used}));}
@@ -2642,37 +2639,28 @@ function retireRelatedCards(match){
 function dismissRelated(playId){
   if(retireRelatedCards(c=>c.playId===playId))renderRelatedTracks();
 }
-// Records the now-playing track as the newest seed and fills free slots.
-// Idempotent (only ever adds into empty slots), so it's safe to run on
-// every render. While the newest seed's own picks are still loading it
-// waits instead of filling from an older seed, so a refill really follows
-// what's playing now.
+// Fills the list for the track playing now. Idempotent, so it's safe to
+// run on every render. On a track change the previous track's cards stay
+// on screen until the new track's picks are in, then get replaced, so the
+// panel never blanks out while Cosine answers.
 function fillRelatedList(){
   const list=getRelatedList();
   const np=st.nowPlaying;
-  let changed=false;
-  const seedId=np?cosineIdMap[np.trackId]:undefined;
-  if(seedId&&list.seeds[0]!==seedId){
-    list.seeds=[seedId,...list.seeds.filter(id=>id!==seedId)].slice(0,RELATED_SEEDS_MAX);
-    changed=true;
+  if(!np)return list;
+  const seedId=cosineIdMap[np.trackId];
+  const waiting=seedId===undefined?!relatedGaveUp('id:'+np.trackId):seedId&&!lsGet('cosinepicks:'+seedId)&&!relatedGaveUp('cards:'+seedId);
+  if(waiting)return list;
+  if(list.forTrack!==np.trackId){list.cards=[];list.forTrack=np.trackId;}
+  if(!seedId||list.cards.length>=RELATED_LIST_SIZE)return list;
+  const taken=new Set([...list.cards.map(c=>c.videoId),...list.used]);
+  if(np.videoId)taken.add(np.videoId);
+  st.history.forEach(h=>{if(h.videoId)taken.add(h.videoId);});
+  for(const item of lsGet('cosinepicks:'+seedId)||[]){
+    if(list.cards.length>=RELATED_LIST_SIZE)break;
+    if(!item.video_id||taken.has(item.video_id)||st.listens['cosine:'+item.video_id]?.badged)continue;
+    taken.add(item.video_id);
+    list.cards.push(cosineItemToCard(item));
   }
-  const waiting=np&&(seedId===undefined?!relatedGaveUp('id:'+np.trackId):seedId&&!lsGet('cosinepicks:'+seedId)&&!relatedGaveUp('cards:'+seedId));
-  if(!waiting&&list.cards.length<RELATED_LIST_SIZE){
-    const taken=new Set([...list.cards.map(c=>c.videoId),...list.used]);
-    if(np?.videoId)taken.add(np.videoId);
-    st.history.forEach(h=>{if(h.videoId)taken.add(h.videoId);});
-    for(const id of list.seeds){
-      for(const item of lsGet('cosinepicks:'+id)||[]){
-        if(list.cards.length>=RELATED_LIST_SIZE)break;
-        if(!item.video_id||taken.has(item.video_id)||st.listens['cosine:'+item.video_id]?.badged)continue;
-        taken.add(item.video_id);
-        list.cards.push(cosineItemToCard(item));
-        changed=true;
-      }
-      if(list.cards.length>=RELATED_LIST_SIZE)break;
-    }
-  }
-  if(changed)saveRelatedList();
   return list;
 }
 function getRelatedView(){
